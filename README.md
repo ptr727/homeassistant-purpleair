@@ -304,27 +304,30 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 The third-party tools, libraries, and actions this project depends on.
 
-- [actionlint][actionlint-link]: GitHub Actions workflow linter.
-- [aiopurpleair][aiopurpleair-link]: Async Python client for the PurpleAir API.
-- [Codecov][codecov-link]: Code coverage reporting service.
+- [Codecov][codecov-link]: Coverage reporting service.
+- [CodeRabbit][coderabbit-link]: AI code review service.
 - [Create Pull Request][create-pull-request-link]: GitHub action that opens a pull request from workspace changes.
 - [cspell][cspell-link]: Spell checker.
 - [editorconfig-checker][editorconfig-checker-link]: Line-ending and whitespace linter.
-- [GH Release][gh-release-link]: GitHub action that creates a release.
 - [GitHub Actions][github-actions-link]: CI and automation runner.
+- [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
 - [GitHub Dependabot][github-dependabot-link]: Dependency update bot.
 - [HACS][hacs-xyz-link]: Community store for Home Assistant custom integrations.
 - [hassfest][hassfest-link]: Home Assistant integration validator.
+- [Home Assistant][home-assistant-link]: Home automation platform.
+- [jq][jq-link]: JSON processor.
 - [markdownlint-cli2][markdownlint-cli2-link]: Markdown linter.
-- [mypy][mypy-link]: Python static type checker.
+- [mypy][mypy-link]: Static type checker for Python.
 - [Nerdbank.GitVersioning][nerdbank-gitversioning-link]: Version computation from git height.
-- [pyright][pyright-link]: Python static type checker.
-- [pytest][pytest-link]: Python test framework.
+- [Paths Filter][paths-filter-link]: GitHub action that filters jobs by changed paths.
+- [pre-commit][pre-commit-link]: Git hook manager.
+- [PurpleAir][purpleair-link]: Air quality sensor network and API.
+- [pyright][pyright-link]: Static type checker for Python.
+- [pytest][pytest-link]: Test framework for Python.
 - [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
 - [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
+- [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
-- [ShellCheck][shellcheck-link]: Shell script static analyzer.
-- [shfmt][shfmt-link]: Shell script formatter.
 - [uv][uv-link]: Python package and project manager.
 
 ## Credits
@@ -385,18 +388,17 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 <!-- External -->
 
-[actionlint-link]: https://github.com/rhysd/actionlint
-[aiopurpleair-link]: https://github.com/ptr727/aiopurpleair
 [airnow-aqi-link]: https://www.airnow.gov/aqi/aqi-basics/
 [codecov-link]: https://about.codecov.io/
+[coderabbit-link]: https://www.coderabbit.ai/
 [coverage-link]: https://app.codecov.io/gh/ptr727/homeassistant-purpleair
 [create-pull-request-link]: https://github.com/marketplace/actions/create-pull-request
 [cspell-link]: https://cspell.org
 [editorconfig-checker-link]: https://github.com/editorconfig-checker/editorconfig-checker
 [epa-pm25-link]: https://cfpub.epa.gov/si/si_public_record_report.cfm?dirEntryId=353088&Lab=CEMM
 [free-points-link]: https://community.purpleair.com/t/api-points-for-sensor-owners/7525
-[gh-release-link]: https://github.com/marketplace/actions/gh-release
 [github-actions-link]: https://github.com/actions
+[github-copilot-link]: https://github.com/features/copilot
 [github-dependabot-link]: https://github.com/dependabot
 [ha-core-components-link]: https://github.com/home-assistant/core/tree/dev/homeassistant/components/purpleair
 [ha-core-pr-link]: https://github.com/home-assistant/core/pull/140901
@@ -404,9 +406,13 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [hacs-xyz-link]: https://hacs.xyz/
 [hassfest-link]: https://github.com/home-assistant/actions
 [haversion-link]: https://www.home-assistant.io/blog/categories/release-notes/
+[home-assistant-link]: https://www.home-assistant.io/
+[jq-link]: https://jqlang.org/
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
 [mypy-link]: https://mypy-lang.org/
 [nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
+[paths-filter-link]: https://github.com/dorny/paths-filter
+[pre-commit-link]: https://pre-commit.com/
 [purpleair-api-link]: https://api.purpleair.com/
 [purpleair-api-pm25-link]: https://api.purpleair.com/#api-sensors-get-sensor-data
 [purpleair-api-pricing-link]: https://community.purpleair.com/t/api-pricing/4523
@@ -418,8 +424,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [pytest-cov-link]: https://github.com/pytest-dev/pytest-cov
 [pytest-homeassistant-custom-component-link]: https://github.com/MatthewFlamm/pytest-homeassistant-custom-component
 [pytest-link]: https://docs.pytest.org/
+[qodo-link]: https://www.qodo.ai/
 [qualityscale-rules-link]: https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/
 [ruff-link]: https://docs.astral.sh/ruff/
-[shellcheck-link]: https://www.shellcheck.net/
-[shfmt-link]: https://github.com/mvdan/sh
 [uv-link]: https://docs.astral.sh/uv/
