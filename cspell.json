@@ -53,6 +53,7 @@
     "pyproject",
     "pyright",
     "pytest",
+    "qodo",
     "reauthentication",
     "refetched",
     "rehoming",
