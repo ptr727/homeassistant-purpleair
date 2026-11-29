@@ -1,15 +1,15 @@
-# homeassistant-purpleair
+# homeassistant-purpleair <!-- omit from toc -->
 
 A Home Assistant custom integration for PurpleAir air-quality sensors.
 
 It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it installs through HACS as a custom repository or by hand.
 
-## Build and Distribution
+## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, discussions, and CI/CD pipelines.
 - **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that HACS installs.
 
-### Build Status
+### Build Status <!-- omit from toc -->
 
 [![Build Status][buildstatus-shield]][actions-link]\
 [![Last Commit][lastcommit-shield]][commits-link]\
@@ -18,12 +18,12 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 [![Quality Scale][qualityscale-shield]][qualityscale]\
 [![Home Assistant][haversion-shield]][haversion-link]
 
-### Releases
+### Releases <!-- omit from toc -->
 
 [![GitHub Release][releaseversion-shield]][releases-link]\
 [![GitHub Pre-Release][prereleaseversion-shield]][releases-link]
 
-### Release Notes
+### Release Notes <!-- omit from toc -->
 
 **Version 1.0**:
 
@@ -41,39 +41,33 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 
 See [Release History][history] for complete release notes and older versions.
 
-## Table of Contents
+## Table of Contents <!-- omit from toc -->
 
-- [homeassistant-purpleair](#homeassistant-purpleair)
-  - [Build and Distribution](#build-and-distribution)
-    - [Build Status](#build-status)
-    - [Releases](#releases)
-    - [Release Notes](#release-notes)
-  - [Table of Contents](#table-of-contents)
-  - [Overview](#overview)
-  - [Installation](#installation)
-    - [Via HACS (Recommended)](#via-hacs-recommended)
-    - [Manual](#manual)
-  - [Configuration](#configuration)
-    - [1. Get a PurpleAir API Key](#1-get-a-purpleair-api-key)
-    - [2. Add the Integration in Home Assistant](#2-add-the-integration-in-home-assistant)
-    - [3. Add Sensors](#3-add-sensors)
-    - [Account-Level Diagnostics](#account-level-diagnostics)
-  - [Sensor Behavior and Calibration](#sensor-behavior-and-calibration)
-    - [PM2.5 Mass Concentration](#pm25-mass-concentration)
-    - [Rolling Averages](#rolling-averages)
-    - [Internal Temperature and Humidity](#internal-temperature-and-humidity)
-    - [EPA-Corrected PM2.5 (`PM2.5 EPA Mass Concentration`)](#epa-corrected-pm25-pm25-epa-mass-concentration)
-    - [US AQI from 24-Hour PM2.5 (`PM2.5 Air Quality Index`)](#us-aqi-from-24-hour-pm25-pm25-air-quality-index)
-    - [Availability Signals](#availability-signals)
-    - [API Points and Field Selection](#api-points-and-field-selection)
-  - [Migration from the Built-in Integration](#migration-from-the-built-in-integration)
-    - [Upgrade: Built-in -\> Custom](#upgrade-built-in---custom)
-    - [Switch an Existing Sensor to a Read Key](#switch-an-existing-sensor-to-a-read-key)
-  - [Questions or Issues](#questions-or-issues)
-  - [Contributing](#contributing)
-  - [3rd Party Tools](#3rd-party-tools)
-  - [Credits](#credits)
-  - [License](#license)
+- [Overview](#overview)
+- [Installation](#installation)
+  - [Via HACS (Recommended)](#via-hacs-recommended)
+  - [Manual](#manual)
+- [Configuration](#configuration)
+  - [1. Get a PurpleAir API Key](#1-get-a-purpleair-api-key)
+  - [2. Add the Integration in Home Assistant](#2-add-the-integration-in-home-assistant)
+  - [3. Add Sensors](#3-add-sensors)
+  - [Account-Level Diagnostics](#account-level-diagnostics)
+- [Sensor Behavior and Calibration](#sensor-behavior-and-calibration)
+  - [PM2.5 Mass Concentration](#pm25-mass-concentration)
+  - [Rolling Averages](#rolling-averages)
+  - [Internal Temperature and Humidity](#internal-temperature-and-humidity)
+  - [EPA-Corrected PM2.5 (`PM2.5 EPA Mass Concentration`)](#epa-corrected-pm25-pm25-epa-mass-concentration)
+  - [US AQI from 24-Hour PM2.5 (`PM2.5 Air Quality Index`)](#us-aqi-from-24-hour-pm25-pm25-air-quality-index)
+  - [Availability Signals](#availability-signals)
+  - [API Points and Field Selection](#api-points-and-field-selection)
+- [Migration from the Built-in Integration](#migration-from-the-built-in-integration)
+  - [Upgrade: Built-in -> Custom](#upgrade-built-in---custom)
+  - [Switch an Existing Sensor to a Read Key](#switch-an-existing-sensor-to-a-read-key)
+- [Questions or Issues](#questions-or-issues)
+- [Contributing](#contributing)
+- [3rd Party Tools](#3rd-party-tools)
+- [Credits](#credits)
+- [License](#license)
 
 ## Overview
 
