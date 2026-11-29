@@ -61,7 +61,7 @@ See [Release History][history] for complete release notes and older versions.
   - [Availability Signals](#availability-signals)
   - [API Points and Field Selection](#api-points-and-field-selection)
 - [Migration from the Built-in Integration](#migration-from-the-built-in-integration)
-  - [Upgrade: Built-in -> Custom](#upgrade-built-in---custom)
+  - [Upgrade: Built-in -\> Custom](#upgrade-built-in---custom)
   - [Switch an Existing Sensor to a Read Key](#switch-an-existing-sensor-to-a-read-key)
 - [Questions or Issues](#questions-or-issues)
 - [Contributing](#contributing)
