@@ -85,7 +85,7 @@ jobs:
     name: Smoke build job
     needs: [changes]
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.release == 'true'
-    uses: ptr727/ProjectTemplate/.github/workflows/build-release-task.yml@77a5e2d1a2424428c9962ed494f624a19264cb93 # 2.0.1625
+    uses: ptr727/ProjectTemplate/.github/workflows/build-release-task.yml@4e6dcd0285a211cc48e2e37787b67e668dfaeaa7 # 2.0.1655
     permissions:
       contents: read
     with:
