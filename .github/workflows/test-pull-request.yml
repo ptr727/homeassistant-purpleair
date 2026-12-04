@@ -67,7 +67,7 @@ jobs:
   validate:
     name: Validate sources job
     needs: [read-versions]
-    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@6e05308f8267088a4055607aaae7310548232bdb # 2.0.1479
+    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@f75c348664323419673cc20bda53831381072dfb # 2.0.1661
     permissions:
       contents: read
       pull-requests: read
