@@ -205,3 +205,5 @@ Drop support for Home Assistant < 2026.4
 Bump ptr727-aiopurpleair from X.Y.Z to X.Y.(Z+1)
 Clarify HACS install steps in README
 ```
+
+Commit messages and pull request descriptions in this repository carry no `Co-Authored-By:` line unless requested. A link to the agent's session, such as a `Claude-Session:` trailer, is never added.
