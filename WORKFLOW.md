@@ -557,11 +557,14 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
 
 ### D8 - Bots and automation
 
-- **D8.1 Merge-bot.** Output: runs on `pull_request_target`, holds the App token, merges the PR by URL
-  without checking out its code, with `--delete-branch`. Enables auto-merge on `opened`/`reopened`; squash
-  on `develop`, merge-commit on `main` by the PR's base ref; disables auto-merge when a maintainer pushes to
-  a bot branch (`synchronize`, actor != bot). Concurrency keyed on the PR number. *Prevents two PRs
-  colliding in auto-merge; a bot merge that fails to trigger downstream workflows.*
+- **D8.1 Merge-bot.** Output: runs on `pull_request_target` and holds the App token. It merges the PR by URL
+  without checking out its code, with `--delete-branch`. It enables auto-merge on `opened`/`reopened`.
+  The merge is a squash on `develop` and a merge commit on `main`, by the PR's base ref. It disables
+  auto-merge when a maintainer pushes to a bot branch (`synchronize`, actor != bot). It also triggers on
+  `auto_merge_disabled`. A short job then re-arms once a bot pull request whose auto-merge GitHub disabled,
+  pinned to the head it read. A disable a person made stays in place. Concurrency is keyed on the PR number.
+  *Prevents two PRs colliding in auto-merge. Prevents a bot merge that fails to trigger downstream
+  workflows. Prevents a bot pull request sitting open and green after GitHub disabled its auto-merge.*
 - **D8.2 Dependabot auto-merges on green - every tier, dual-target.** Output: every Dependabot PR
   auto-merges once the required checks pass, **semver-major included**: the required checks are the gate,
   not the version bump. Dependabot is configured for **both** `main` and `develop` (drift-avoidance); a
