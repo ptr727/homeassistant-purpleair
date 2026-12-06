@@ -359,9 +359,9 @@ flowchart TD
 ```
 
 **Automation - Dependabot + HA-version tracker + merge-bot.** Daily the tracker resolves the latest HA
-pins and opens a rolling bundled PR; Dependabot opens its own PRs; the merge-bot enables auto-merge (or
-disables it on a maintainer push). A merged change NEVER publishes here - it ships on the next dispatch
-(D8).
+pins and opens a rolling bundled PR. Dependabot opens its own PRs. The merge-bot enables auto-merge.
+It disables it on a maintainer push and re-arms it once after GitHub disables it.
+A merged change NEVER publishes here. It ships on the next dispatch (D8).
 
 ```mermaid
 flowchart TD
@@ -378,10 +378,11 @@ flowchart TD
         MB -- "opened/reopened<br/>dependabot[bot]<br/>every tier, semver-major included" --> EN["enable auto-merge<br/>squash develop / merge main"]
         MB -- "opened/reopened<br/>ptr727-codegen[bot]<br/>ha-version-bump/* -> develop" --> ENH["enable auto-merge (squash)"]
         MB -- "synchronize by maintainer" --> DIS["disable auto-merge"]
+        MB -- "auto_merge_disabled<br/>disable recorded under the App" --> RE["re-arm once, pinned to the head"]
     end
     EN --> CK{"required checks pass?"}:::gate
     ENH --> CK
-    CK -- "yes" --> MRG(["PR merges (App token, --delete-branch)"]):::pub
+    CK -- "yes" --> MRG(["PR merges (App token)"]):::pub
     CK -- "no" --> BLK(["merge blocked<br/>maintainer notified"]):::stop
     MRG -. "merges NEVER publish here" .-> DSP(["ships on next workflow_dispatch"]):::stop
     classDef trig fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
@@ -557,11 +558,18 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
 
 ### D8 - Bots and automation
 
-- **D8.1 Merge-bot.** Output: runs on `pull_request_target`, holds the App token, merges the PR by URL
-  without checking out its code, with `--delete-branch`. Enables auto-merge on `opened`/`reopened`; squash
-  on `develop`, merge-commit on `main` by the PR's base ref; disables auto-merge when a maintainer pushes to
-  a bot branch (`synchronize`, actor != bot). Concurrency keyed on the PR number. *Prevents two PRs
-  colliding in auto-merge; a bot merge that fails to trigger downstream workflows.*
+- **D8.1 Merge-bot.** Output: runs on `pull_request_target` and holds the App token. It merges the PR by URL
+  without checking out its code. It enables auto-merge on `opened`/`reopened`.
+  The merge is a squash on `develop` and a merge commit on `main`, by the PR's base ref. It disables
+  auto-merge when a maintainer pushes to a bot branch (`synchronize`, actor != bot). That disable stays in place.
+  On `closed` it deletes a merged in-repo bot head, since the caller opts in with `delete-branch`.
+  The push leases the branch tip to the merged head, so a moved branch survives.
+  The caller also triggers on `auto_merge_disabled`. A short job then answers a disable the App recorded
+  on a pull request the merge-bot armed. It re-arms one time, pinned to the head it read.
+  Where every check is already green, a refused merge fails that job. That is visibility, not recovery.
+  A disable a person made stays in place. Concurrency is keyed on the PR number.
+  *Prevents two PRs colliding in auto-merge. Prevents a bot merge that fails to trigger downstream
+  workflows. Prevents a bot pull request sitting open and green after GitHub disabled its auto-merge.*
 - **D8.2 Dependabot auto-merges on green - every tier, dual-target.** Output: every Dependabot PR
   auto-merges once the required checks pass, **semver-major included**: the required checks are the gate,
   not the version bump. Dependabot is configured for **both** `main` and `develop` (drift-avoidance); a
@@ -642,11 +650,12 @@ fact behind each applicable guarantee with a `file:line` citation:
   `github.run_id`. The merge-bot keys on PR number. CI/tracker use the standard group. The CI, publisher, and merge-bot workflows set
   `permissions: {}` at the top and grant each job only what it or its hub task uses. The tracker sets
   `contents: read` at the top.
-- **D8/D9:** the merge-bot runs on `pull_request_target` with the App token, keyed on PR number, merges with
-  `--delete-branch`, and carries the `ha-version-bump/` rule. Dependabot auto-merge covers every tier
-  (semver-major included) and is dual-target; the tracker is daily, App-signed, single rolling PR to develop; no codegen, NuGet/Docker
-  task, date-badge, or `PUBLISH_ON_MERGE`; actions SHA-pinned except `dotnet/nbgv@master`; names / shells /
-  conditionals per section 2.
+- **D8/D9:** the merge-bot runs on `pull_request_target` with the App token and is keyed on PR number.
+  It deletes a merged bot head on `closed` and carries the `ha-version-bump/` rule.
+  Dependabot auto-merge covers every tier (semver-major included) and is dual-target.
+  The tracker is daily, App-signed, and opens a single rolling PR to develop. There is no codegen, NuGet/Docker
+  task, date-badge, or `PUBLISH_ON_MERGE`. Actions are SHA-pinned except `dotnet/nbgv@master`.
+  Names, shells, and conditionals follow section 2.
 
 ### 5B. End-to-end trace scenarios (deterministic from the YAML)
 
@@ -730,8 +739,8 @@ A misconfiguration surfaces only as a failed run, so the configuration is part o
 - The required check's `context:` matches the aggregator's `pull_request` job name verbatim (D6.2, D9.2).
 
 **Repository settings.** Auto-merge enabled; squash and merge-commit both allowed (each ruleset narrows its
-branch to one); rebase off; auto-delete-on-merge **off** (so `main`/`develop` survive a promotion; the
-merge-bot deletes bot/tracker heads explicitly with `--delete-branch`). Dependabot version **and** security
+branch to one). Rebase is off. Auto-delete-on-merge is **off**, so `main` and `develop` survive a promotion.
+The merge-bot deletes a merged bot or tracker head on `closed`. Dependabot version **and** security
 updates enabled. The GitHub App installed with the scopes above.
 
 **Validation.** This configuration is applied and audited by the hub's `repo-config/configure.sh` against the

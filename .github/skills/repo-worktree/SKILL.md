@@ -140,8 +140,10 @@ system may reap it as temporary data. State the absolute path as soon as the fal
 and again in the handoff. Do not present work there as ordinarily reviewable from the primary
 workspace.
 
+The `~/repos/"<Repo>"` path is the convention layout, and a machine not yet migrated passes its actual primary clone instead.
+
 ```sh
-TASK_ORIGIN="$(git -C "<base-clone>" remote get-url origin)"
+TASK_ORIGIN="$(git -C ~/repos/"<Repo>" remote get-url origin)"
 git clone --no-checkout "$TASK_ORIGIN" "<temporary-root>/<Repo>-<task-slug>"
 git -C "<temporary-root>/<Repo>-<task-slug>" fetch origin develop
 git -C "<temporary-root>/<Repo>-<task-slug>" switch -c "<task-branch>" origin/develop
@@ -167,7 +169,7 @@ holding it and prints the base clone first, and what to do there depends on whic
 
 The base clone holding it is the case "The Base Branch" excepts. Judge its tree by the
 hand-removal read in "Listing and Cleanup". When it is clean, return it to its own working
-branch, `git -C ~/repos/<Repo> checkout develop`, and then create the worktree. Stop when it is not clean, because a dirty shared checkout is the signal that another
+branch, `git -C ~/repos/"<Repo>" checkout develop`, and then create the worktree. Stop when it is not clean, because a dirty shared checkout is the signal that another
 task may be live there.
 
 A previous session's own worktree holding it is retired rather than switched. It normally sits at
@@ -224,15 +226,22 @@ in the new tree.
   checkout of the repository, the maintainer's own included. Rewriting a setting to the value it
   already holds, as the Husky.Net step above does, changes nothing and is not this case. Switching
   installers is the same act, since `prek install` over a pre-commit framework hook moves the original aside and chains to it. That chaining has left every commit in every checkout failing on the
-  chained script. A missing or wrong shared hook is reported to the maintainer, not repaired from
-  the worktree.
-- **Repository override:** Follow a repository's explicit hook-setup instructions when they differ from these standard cases. The exception is that none of them may change a shared hook or setting
-  from a linked worktree, per the bullet above. Do not infer a replacement command from
+  chained script. A missing or wrong shared hook is put to the maintainer per `GOVERNANCE.md`
+  "Communicating with the User", not repaired from the worktree. A dispatched worker hands it to
+  its dispatcher in its report. An away run lists it in its end-of-run report under what needs
+  the maintainer, per `backlog-burndown` "Ending an Away Run". The task does not wait for the
+  repair, and CI stays the gate meanwhile. A wrong hook that refuses every commit
+  stops the task at its first commit, reported the same way, since it is never bypassed. No agent repairs it by running an installer against
+  the shared hooks directory or its setting, from any checkout. The maintainer repairs it by hand.
+- **Repository override:** Follow a repository's explicit hook-setup instructions when they differ from these standard cases. The exceptions are the bullet above's. None of them
+  may change a shared hook or setting from a linked worktree. None may repair a missing or wrong
+  one from any checkout. Do not infer a replacement command from
   the language alone.
 
 Treat hook preparation as worktree setup, not as recovery after a rejected commit. If setup
-fails, report that boundary and fix the setup. Never bypass the hook to make the commit succeed.
-A commit-time `core.hooksPath` override, `git -c core.hooksPath=<dir> commit`, is a bypass too,
+fails, report that boundary and fix the setup this tree owns, routing a shared hook as the
+bullet above says. Never bypass the hook to make the commit succeed.
+A commit-time `core.hooksPath` override, `git -c core.hooksPath="<dir>" commit`, is a bypass too,
 since git then runs whatever that directory holds, and nothing where it holds nothing.
 
 ## Listing and Cleanup
@@ -246,22 +255,20 @@ since git then runs whatever that directory holds, and nothing where it holds no
   helper worktree needs no pull request, but its commit must be contained in the branch whose
   completed operation created it.
 - **A pull request merged into `develop` is cleaned up by one command.** Run
-  `uv run --no-project --script scripts/pr_review.py cleanup <number> --repo <owner>/<repo> --checkout <base-clone>`
-  from a hub checkout outside the worktree it removes, `<base-clone>` being the repository's
-  primary clone. It reads the branch from the pull request and deletes the remote branch. It then
+  `uv run --no-project --script scripts/pr_review.py cleanup "<number>" --repo "<owner>/<repo>" --checkout ~/repos/"<Repo>"`
+  from a hub checkout outside the worktree it removes, `~/repos/<Repo>` being the repository's
+  primary clone. That path is the convention layout, and a machine not yet migrated passes its actual primary clone instead. It reads the branch from the pull request and deletes the remote branch. It then
   removes every worktree holding the branch without force, deletes the local branch, and
   fast-forwards the base clone's `develop`. Its local refusals are decided before the remote delete. So a dirty worktree, an operation in progress, or a local tip the merge did not carry
   leaves everything in place. A re-check after the delete can still refuse where a concurrent
   session changed a tree in between. The refusal's output then names what was already deleted. Any exit
-  other than `0` stops and is reported as it stands rather than finished by hand. The raw
-  `git worktree remove`, `git branch -D`, and remote delete it replaces are not on the host-safety
-  permission allowlist, and the command is. Spell it as `pr-review-conduct` "Expected review loop" says. It forwards to `scripts/pr_cleanup.py`, and
+  other than `0` stops and is reported as it stands rather than finished by hand. The one exception is the submodule refusal the bullet below lets this task clear. The `git branch -D` and the remote delete have no auto-mode rule, so they go through `cleanup`. A worktree that git keeps because it holds a submodule's repository is removed by `cleanup` only once it proves nothing in it is lost. Each submodule must be clean, untracked files included. Every commit its refs and its `HEAD` reflog reach must also be in its own remote after a fetch. Otherwise `cleanup` keeps it and reports the submodule and why it is kept. For an unpushed commit that names the commit and what reaches it. Deleting the submodule's repository by hand can discard that commit, so the bullet below says what to do instead. Spell every `scripts/pr_review.py` call this skill prints as `pr-review-conduct` "Expected review loop" says. `cleanup` forwards to `scripts/pr_cleanup.py`, and
   `scripts/README.md` "`pr_cleanup.py`" in the hub holds the full contract. A conflicted
   promotion's branch, cut from `main` and merging `develop`, takes the same command, run on its
   pull request into `main`.
 - **What no pull request `cleanup` takes covers is removed by hand.** That is a `develop`-headed
   promotion's worktree, a detached helper worktree, and a temporary standalone clone. Read
-  `git -C <exact-path> status --porcelain --ignored --untracked-files=normal`. Any line not starting `!!` means the tree is not clean, so stop. Each `!!` line names an ignored file the removal deletes. Then remove the exact path with `git worktree remove <exact-path>`, or delete the exact
+  `git -C "<exact-path>" status --porcelain --ignored --untracked-files=normal`. Any line not starting `!!` means the tree is not clean, so stop. Each `!!` line names an ignored file the removal deletes. Then remove the exact path with `git worktree remove "<exact-path>"`. Claude Code's agent-safety auto-mode rule allows that command without `--force` or `-f`. It covers a tree the session or its dispatching run added, and never one `cleanup` refused. Build a comparison baseline or head tree as `git worktree add` over the clone the task already has. Prefer that to a second full clone. Remove it by this same read and command. A temporary standalone clone is instead deleted as the exact
   `<temporary-root>/<Repo>-<task-slug>` directory. A named branch such a tree held is left for the
   sweep below. The sweep reads it as finished once `origin/main` or `origin/develop` contains it. `git branch -d` is no substitute, since it judges a branch with no upstream against `HEAD`. So it refuses one merged only into
   `main` while the base clone is on `develop`. Where that branch was pushed, its remote branch is
@@ -276,12 +283,12 @@ since git then runs whatever that directory holds, and nothing where it holds no
   release does not leave the base clone on `main`. Stop and report a dirty base clone or a
   non-fast-forward instead of switching or reconciling it.
 - **What an interrupted or abandoned session left behind is swept.** Run
-  `uv run --no-project --script scripts/pr_review.py cleanup --sweep --repo <owner>/<repo> --checkout <base-clone>`
-  from a hub checkout. It fetches and prunes `origin` and writes nothing else. It reports each worktree and branch that is clean, idle past `--min-age-hours` (default 24), and provably
+  `uv run --no-project --script scripts/pr_review.py cleanup --sweep --repo "<owner>/<repo>" --checkout ~/repos/"<Repo>"`
+  from a hub checkout. That path is the convention layout, and a machine not yet migrated passes its actual primary clone instead. It fetches and prunes `origin` and writes nothing else. It reports each worktree and branch that is clean, idle past `--min-age-hours` (default 24), and provably
   finished. Adding `--apply` removes what the report lists through the same checks, the remote
   branch of a merged `develop` pull request included. The report reaches other sessions' finished
   work as well as this task's, so `--apply` runs on the maintainer's go-ahead.
 - **Prove the cleanup.** Finish with `git status --short --branch --untracked-files=normal` in the base clone and `git worktree list`. The expected result is a clean base clone at `origin/develop` and no worktree belonging only to the completed task.
-- A worktree that refuses removal is dirty, and force is not the fix. Look at what is
+- A worktree that refuses removal is dirty or holds a submodule's repository, and force is not the fix. Look at what is
   uncommitted in it first, by the hand-removal read above. Discarding uncommitted work runs only on explicit instruction,
-  per the `git-commit-conventions` skill.
+  per the `git-commit-conventions` skill. Where it holds a submodule's repository, `cleanup` for the pull request that merged it names the submodule and what holds it. `cleanup --sweep` only lists such a worktree as `keep submodules`. So run that `cleanup` where a pull request merged the worktree's branch, and report the worktree to the maintainer otherwise. One refusal can be this task's own to clear: uncommitted changes in a submodule's tree. Commit that work on a new branch of the submodule's and push that branch only where the work is this task's. Its remote must also be under this repository's owner, and otherwise the refusal goes to the maintainer. The merged pull request still pins the submodule's old commit, so report the pushed branch and its repository to the maintainer as well. Never push to a permanent branch such as `develop` or `main`, or to a branch already merged upstream. Then return every submodule to the commit the worktree records, with `git -C "<worktree>" submodule update --checkout --recursive` run at the worktree's root, and run `cleanup` again. Report every other refusal to the maintainer with what it names. That covers a commit reached from a branch, from `HEAD`, or only from its reflog, and a tag. A branch's commit is often one a squash merge already landed upstream. It also covers a shallow submodule, a stash, a paused operation, and an embedded repository. It also covers a git directory named in place of a tree path, and the hand step a failed clear prints for the maintainer.
