@@ -654,8 +654,8 @@ fact behind each applicable guarantee with a `file:line` citation:
   It deletes a merged bot head on `closed` and carries the `ha-version-bump/` rule.
   Dependabot auto-merge covers every tier (semver-major included) and is dual-target.
   The tracker is daily, App-signed, and opens a single rolling PR to develop. There is no codegen, NuGet/Docker
-  task, date-badge, or `PUBLISH_ON_MERGE`; actions SHA-pinned except `dotnet/nbgv@master`; names / shells /
-  conditionals per section 2.
+  task, date-badge, or `PUBLISH_ON_MERGE`. Actions are SHA-pinned except `dotnet/nbgv@master`.
+  Names, shells, and conditionals follow section 2.
 
 ### 5B. End-to-end trace scenarios (deterministic from the YAML)
 
