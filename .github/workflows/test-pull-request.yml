@@ -42,7 +42,6 @@ jobs:
               - '.github/actions/**'
 
   # The hub gate takes its pytest legs as an input, so they are read from .github/ha-test-versions.json at run time.
-  # The file holds bot-maintained version slots rather than a test-matrix array, so test-matrix-file cannot read it directly.
   read-versions:
     name: Read HA test matrix job
     runs-on: ubuntu-latest
