@@ -329,7 +329,6 @@ Every repo's GitHub repository details (the About panel) follow a fixed conventi
 ## Repository Layout
 
 - [`AGENTS.md`](./AGENTS.md): the agent entry point, carrying context and delegation rules plus the map to the sections below.
-- [`CLAUDE.md`](./CLAUDE.md): imports `AGENTS.md`, since Claude Code reads `CLAUDE.md` and never `AGENTS.md` on its own. Carries no rule of its own.
 - [`GOVERNANCE.md`](./GOVERNANCE.md), [`CODESTYLE.md`](./CODESTYLE.md), [`WORKFLOW.md`](./WORKFLOW.md), [`AUDIT.md`](./AUDIT.md): the carried governance and audit docs. This file is the cross-cutting-rules authority.
 - [`host-tools.json`](./host-tools.json): this repository's own host-tool declaration, layered tighten-only over the fleet declaration by the hub's host gate.
 - [`OPERATIONS.md`](./OPERATIONS.md): this repo's own runbooks, verification procedures, and local rule extensions. Anything this repo knows that the fleet does not lives here rather than in a carried file.
