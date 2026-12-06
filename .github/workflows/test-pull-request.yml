@@ -42,7 +42,6 @@ jobs:
               - '.github/actions/**'
 
   # The hub gate takes its pytest legs as an input, so they are read from .github/ha-test-versions.json at run time.
-  # Kept until the hub validate task can read a test matrix from a tracked file.
   read-versions:
     name: Read HA test matrix job
     runs-on: ubuntu-latest
@@ -67,7 +66,7 @@ jobs:
   validate:
     name: Validate sources job
     needs: [read-versions]
-    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@6e05308f8267088a4055607aaae7310548232bdb # 2.0.1479
+    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@ac58eecb52e99e5bf7d3aef6ba18862bdf745a60 # 2.0.1682
     permissions:
       contents: read
       pull-requests: read
@@ -85,7 +84,7 @@ jobs:
     name: Smoke build job
     needs: [changes]
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.release == 'true'
-    uses: ptr727/ProjectTemplate/.github/workflows/build-release-task.yml@77a5e2d1a2424428c9962ed494f624a19264cb93 # 2.0.1625
+    uses: ptr727/ProjectTemplate/.github/workflows/build-release-task.yml@ac58eecb52e99e5bf7d3aef6ba18862bdf745a60 # 2.0.1682
     permissions:
       contents: read
     with:
