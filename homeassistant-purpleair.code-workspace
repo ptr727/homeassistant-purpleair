@@ -15,6 +15,15 @@
         "editor.formatOnSave": true,
         "editor.formatOnType": false,
         "files.trimTrailingWhitespace": true,
+        "[markdown]": {
+            "files.trimTrailingWhitespace": false
+        },
+        "[plaintext]": {
+            "files.trimTrailingWhitespace": false
+        },
+        "files.encoding": "utf8",
+        "git.alwaysSignOff": true,
+        "markdown.extension.toc.levels": "2..3",
         // Interpreter: the uv-managed .venv that scripts/setup creates (uv venv +
         // uv pip install). The Python extension auto-detects .venv.
         "python.terminal.activateEnvironment": true,
@@ -34,6 +43,7 @@
             "editor.defaultFormatter": "charliermarsh.ruff",
             "editor.formatOnSave": true,
             "editor.codeActionsOnSave": {
+                "source.organizeImports": "explicit",
                 "source.fixAll.ruff": "explicit",
                 "source.organizeImports.ruff": "explicit"
             }
@@ -55,6 +65,7 @@
             "charliermarsh.ruff",
             "davidanson.vscode-markdownlint",
             "editorconfig.editorconfig",
+            "fanaticpythoner.better-todo-tree",
             "github.vscode-github-actions",
             "github.vscode-pull-request-github",
             "ms-python.mypy-type-checker",
@@ -64,7 +75,8 @@
             "redhat.vscode-yaml",
             "ryanluker.vscode-coverage-gutters",
             "streetsidesoftware.code-spell-checker",
-            "timonwong.shellcheck"
+            "timonwong.shellcheck",
+            "yzhang.markdown-all-in-one"
         ]
     }
 }
