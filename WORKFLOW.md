@@ -200,7 +200,8 @@ release, so the CI gate and the publish gate are identical.
 
 The hub's `validate-task.yml` and this repo's hooks hold the Python analog of a validate-plus-smoke pair. Both
 callers pass `python-directories: .`, `python-versions: ["3.14"]`, and the `read-versions` matrix as
-`test-matrix`.
+`test-matrix`. The root `.python-version` selects that Python line, 3.14, and the task's lint job fails a
+caller that holds Python directories and no such selector.
 
 - **Doc lint** in the task's `lint` job: markdownlint, cspell over `README.md` and `HISTORY.md`, actionlint,
   editorconfig-checker, and shellcheck plus `shfmt -d` over every tracked shell script. Its repository gate
