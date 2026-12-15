@@ -60,7 +60,7 @@ jobs:
   validate:
     name: Validate job
     needs: [plan, read-versions]
-    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@5020c1638fdbc45d6e3f5f6d0649492304144d60 # 2.0.1711
+    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@a335874b1d6483d965a25bf7ab6b44ee67fb1ffc # 2.0.1733
     permissions:
       contents: read
     secrets:
