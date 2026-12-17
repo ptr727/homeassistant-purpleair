@@ -30,8 +30,7 @@ daily tracker that keeps the test matrix current:
   NBGV `X.Y.Z`); a dispatch from `develop` cuts a **prerelease** (`X.Y.Z-g<sha>`). The **weekly schedule**
   re-runs the full test suite against the live HA matrix and **never publishes** - it is the main-side drift
   alarm complementing the tracker. There is **no `push` trigger**: a merge to `main` or `develop` never cuts
-  a release. Its first comment line is `# Publishing model: dispatch-only.` and a reason line follows.
-  The audit reads both against the publisher's `on:` keys.
+  a release.
 - **The HA-version tracker** ([`check-ha-version.yml`][check-ha-version-yml]) runs
   **daily**: it resolves the latest stable and beta Home Assistant versions from
   `pytest-homeassistant-custom-component` on PyPI and records them in `.github/ha-test-versions.json` via an
@@ -154,6 +153,20 @@ it. The `validate` job runs on every successful plan rather than on that output,
 The schedule's job is to retest the shipped `main` against the live HA matrix. Upstream HA drift that breaks
 the released integration then reds a run a maintainer can see. *Prevents per-merge release churn, a blind
 scheduled republish, and a develop tip dispatched as stable.*
+
+### Release Model
+
+Each repository runs one publishing model, and its registry `releaseTrigger` declares it. The fleet has four.
+
+| Model (`releaseTrigger`) | Triggers | A bot merge to `main` | The weekly `main` schedule |
+| --- | --- | --- | --- |
+| `dispatch-only` | `workflow_dispatch`, optionally a weekly `schedule` | Publishes nothing | Retests and publishes nothing |
+| `scheduled` | `workflow_dispatch` and a weekly `schedule` | Publishes nothing | Publishes |
+| `scheduled-upstream-pin` | The `scheduled` set, plus a `push` to `main` naming only the upstream pin file | Publishes when it moves the pin | Publishes |
+| `bot-push` | `workflow_dispatch` and a `push` to `main` naming the shipped inputs | Publishes when it touches a shipped input | None |
+
+This repository is `dispatch-only`. It is a Home Assistant integration that HACS pulls from a GitHub Release, so
+the maintainer ships on demand and no merge publishes.
 
 ### Versioning: compute once, thread everywhere
 
@@ -571,12 +584,6 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   The caller also triggers on `auto_merge_disabled`. A short job then answers a disable the App recorded
   on a pull request the merge-bot armed. It re-arms one time, pinned to the head it read.
   Where every check is already green, a refused merge fails that job. That is visibility, not recovery.
-  The gate is the base's required checks, or every check on the head where the base requires none, never the
-  bump magnitude. The merge-bot merges directly once every check has passed and held for a one-minute
-  settle window. A failed check or a moved head fails the job. So does a head whose checks have not
-  passed and held for that window by the first poll at or after twenty minutes. It never repeats a failed
-  wait by itself, and the `branching-and-release-model` Skill states the recovery. Where the base's rules no
-  longer require status checks, it fails instead of arming.
   A disable a person made stays in place. Concurrency is keyed on the PR number.
   *Prevents two PRs colliding in auto-merge. Prevents a bot merge that fails to trigger downstream
   workflows. Prevents a bot pull request sitting open and green after GitHub disabled its auto-merge.*
