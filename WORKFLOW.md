@@ -15,7 +15,7 @@ assumes. Each guarantee names the **failure it prevents**, so the reason survive
 ## 0. The model at a glance
 
 homeassistant-purpleair ships **one target**: a **Home Assistant custom integration** distributed through
-[HACS][hacs] as a zip release. The integration's Python lives in
+the Home Assistant Marketplace ([HACS][hacs]) as a zip release. The integration's Python lives in
 [`custom_components/purpleair/`][integration-dir]. There is no compiled artifact. HACS is a
 **pull** distributor - it installs from a GitHub Release asset - so releasing is **dispatch-only**: a
 maintainer ships on demand, and ordinary merges never publish. Two workflows do the publishing work, plus a
@@ -153,6 +153,28 @@ it. The `validate` job runs on every successful plan rather than on that output,
 The schedule's job is to retest the shipped `main` against the live HA matrix. Upstream HA drift that breaks
 the released integration then reds a run a maintainer can see. *Prevents per-merge release churn, a blind
 scheduled republish, and a develop tip dispatched as stable.*
+
+### Release Model
+
+Each repository runs one publishing model, and its registry `releaseTrigger` declares it.
+
+| Model (`releaseTrigger`) | Triggers | A bot merge to `main` | The weekly `main` schedule |
+| --- | --- | --- | --- |
+| `dispatch-only` | `workflow_dispatch`, optionally a weekly `schedule` | Publishes nothing | Retests and publishes nothing |
+| `scheduled` | `workflow_dispatch` and a weekly `schedule` | Publishes nothing | Publishes |
+| `scheduled-upstream-pin` | The `scheduled` set, plus a `push` to `main` naming only the upstream pin file | Publishes when it moves the pin | Publishes |
+| `bot-push` | `workflow_dispatch` and a `push` to `main` naming the shipped inputs | Publishes when it touches a shipped input | None |
+
+Choose a model by asking these questions in order, and take the first that answers yes. Where none does, choose
+`dispatch-only`:
+
+1. Does it wrap an upstream product whose new version should ship at once? Choose `scheduled-upstream-pin`.
+2. Is it an image whose dependency bumps can wait for a weekly rebuild? Choose `scheduled`.
+3. Does every code or dependency change to its shipped inputs have to ship, as for a package or a library asset
+   consumers take by version? Choose `bot-push`.
+
+This repository is `dispatch-only`. It is a Home Assistant integration that HACS pulls from a GitHub Release, so
+the maintainer ships on demand and no merge publishes.
 
 ### Versioning: compute once, thread everywhere
 
@@ -463,15 +485,17 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
 - **D3.3 Version floor + git height.** Output: `version.json` sets the major.minor floor (`1.0`), NBGV
   appends the git height (adjusted by `versionHeightOffset`, currently `-1`) as the patch, never bumped on a cadence. The NBGV version is stamped into
   `manifest.json` and drives the release tag; it is independent of the integration's `requirements` pins and
-  the HA test-matrix versions. *(Who raises the floor and when is a human-process rule in `OPERATIONS.md`.)*
+  the HA test-matrix versions. The maintainer moves the version by bumping the floor, per `GOVERNANCE.md`
+  "Release Model". *(Who raises the floor and when is a human-process rule in `OPERATIONS.md`.)*
 
 ### D4 - Release / publish
 
 - **D4.1 Publish only by dispatch - never on a merge or a schedule.** Output: `publish-release` triggers are
   `workflow_dispatch` and a weekly `schedule` only - there is **no `push` trigger** and no
   `PUBLISH_ON_MERGE`. The `publish` job is gated `github.event_name == 'workflow_dispatch'`, so the
-  schedule **retests and stops**. *Prevents per-merge release churn and a blind scheduled republish; HACS is
-  a pull model, so the maintainer ships on demand.*
+  schedule **retests and stops**. Which triggers publish is the repository's publishing model, and a Home
+  Assistant integration takes `dispatch-only`. *Prevents per-merge release churn and a blind scheduled
+  republish. HACS is a pull model, so the maintainer ships on demand.*
 - **D4.2 Publish exactly the dispatch branch.** Output: a dispatch publishes only `github.ref_name` -
   `main` -> stable, `develop` -> prerelease, gated by the `plan` job to `main`/`develop`. *Prevents
   publishing the wrong branch.* Under D4.8 the run cancels itself and a new dispatch of the same branch

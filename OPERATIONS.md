@@ -77,7 +77,7 @@ Bumping the matrix `minimum` is intentional and rare. Do it in one pull request 
 - The version in the header comment of the [`ha-test-matrix`](./.github/actions/ha-test-matrix/action.yml) action, and the API it names as the reason.
 - Any code that needs the newer API.
 
-Leave the `requirements.txt` `homeassistant==` pin alone, since it tracks `latest-stable` rather than the minimum. Consider raising the base `major.minor` in [`version.json`](./version.json) in the same change. Dropping older Home Assistant versions breaks users still on them.
+Leave the `requirements.txt` `homeassistant==` pin alone, since it tracks `latest-stable` rather than the minimum. Consider raising the base `major.minor` in [`version.json`](./version.json) in the same change, which also adds the `HISTORY.md` entry naming the new line. Dropping older Home Assistant versions breaks users still on them.
 
 ### Test Against the Live API
 
@@ -162,7 +162,7 @@ The version is derived by [Nerdbank.GitVersioning](https://github.com/dotnet/Ner
 
 ### Release Flow
 
-[`publish-release.yml`](./.github/workflows/publish-release.yml) is **dispatch-only**, and **merges never publish**. This departs from the fleet default in [`GOVERNANCE.md`](./GOVERNANCE.md) "Release Model", where an allowlisted bot's code-affecting merge to `main` auto-publishes, and in this repository the local rule wins: no merge publishes, the bot's included. HACS is a pull model that auto-pulls every new GitHub Release, so an automatic release on merge would force-update every user. The maintainer keeps both branches ready to release and ships on demand.
+[`publish-release.yml`](./.github/workflows/publish-release.yml) is **dispatch-only**, and **merges never publish**. The publishing model is `dispatch-only`, per [`GOVERNANCE.md`](./GOVERNANCE.md) "Release Model" and [`WORKFLOW.md`](./WORKFLOW.md) "Release Model". No merge publishes, the bot's included. HACS is a pull model that auto-pulls every new GitHub Release, so an automatic release on merge would force-update every user. The maintainer keeps both branches ready to release and ships on demand.
 
 - A `workflow_dispatch` on `main` cuts a **stable** release, and on `develop` a **prerelease**. The `plan` job, the hub's `publish-plan-task.yml`, refuses a dispatch from any other ref. The `validate` job, the same hub validate task with the same inputs that gate pull requests, runs first, and `publish` proceeds only on `needs.validate.result == 'success'`. NBGV computes the version, and the hub's release task runs this repository's `build-release-asset` hook to stamp it into `manifest.json` and build `purpleair.zip`. The release carries that one zip, plus the `README.md` and `LICENSE` the hub task attaches to every release.
 - **A bot's workflow push during a publish supersedes it.** `GITHUB_TOKEN` cannot tag a commit whose workflow files differ from the branch head. Where only the codegen App or Dependabot pushed since the dispatch, the hub task dispatches the publisher again on that branch and cancels the run. The new run retests and publishes the newer head. Any other push fails the run. This keeps the dispatch-only rule, since only a maintainer dispatch starts the release, and neither bot writes to `custom_components/`, so the zip's code is unchanged. `WORKFLOW.md` D4.8 lists three gaps in that hand-off, so confirm the release appeared.
