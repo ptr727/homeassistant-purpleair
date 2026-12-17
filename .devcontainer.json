@@ -45,6 +45,7 @@
                 "charliermarsh.ruff",
                 "davidanson.vscode-markdownlint",
                 "editorconfig.editorconfig",
+                "fanaticpythoner.better-todo-tree",
                 "github.vscode-github-actions",
                 "github.vscode-pull-request-github",
                 "ms-python.mypy-type-checker",
@@ -53,7 +54,8 @@
                 "redhat.vscode-yaml",
                 "ryanluker.vscode-coverage-gutters",
                 "streetsidesoftware.code-spell-checker",
-                "timonwong.shellcheck"
+                "timonwong.shellcheck",
+                "yzhang.markdown-all-in-one"
             ]
         }
     }
