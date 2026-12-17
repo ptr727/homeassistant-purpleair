@@ -31,7 +31,7 @@ daily tracker that keeps the test matrix current:
   re-runs the full test suite against the live HA matrix and **never publishes** - it is the main-side drift
   alarm complementing the tracker. There is **no `push` trigger**: a merge to `main` or `develop` never cuts
   a release. Its first comment line is `# Publishing model: dispatch-only.` and a reason line follows.
-  The audit reads both against the publisher's `on:` keys.
+  The audit reads the header's model against the registry's `releaseTrigger` and the publisher's `on:` keys.
 - **The HA-version tracker** ([`check-ha-version.yml`][check-ha-version-yml]) runs
   **daily**: it resolves the latest stable and beta Home Assistant versions from
   `pytest-homeassistant-custom-component` on PyPI and records them in `.github/ha-test-versions.json` via an
@@ -593,12 +593,14 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   The caller also triggers on `auto_merge_disabled`. A short job then answers a disable the App recorded
   on a pull request the merge-bot armed. It re-arms one time, pinned to the head it read.
   Where every check is already green, a refused merge fails that job. That is visibility, not recovery.
-  The gate is the base's required checks, or every check on the head where the base requires none, never the
-  bump magnitude. The merge-bot merges directly once every check has passed and held for a one-minute
-  settle window. A failed check or a moved head fails the job. So does a head whose checks have not
-  passed and held for that window by the first poll at or after twenty minutes. The merge-bot never repeats
-  a failed wait by itself, and the `branching-and-release-model` Skill states the recovery. Where the base's
-  rules no longer require status checks, the re-arm job fails instead of arming.
+  The gate is the base's required checks, never the bump magnitude. Both rulesets here require the aggregator
+  check, so the merge-bot arms auto-merge and the required checks gate the merge. Where a base's rules
+  require no status checks, the merge-bot instead waits for every check on the head. It then merges directly
+  once every check has passed and held for a one-minute settle window. A failed check or a moved head fails
+  that wait. So does a head whose checks have not passed and held for that window by the first poll at
+  or after twenty minutes. The merge-bot never repeats a failed wait by itself, and the
+  `branching-and-release-model` Skill states the recovery. Where the base's rules no longer require status
+  checks, the re-arm job fails instead of arming.
   A disable a person made stays in place. Concurrency is keyed on the PR number.
   *Prevents two PRs colliding in auto-merge. Prevents a bot merge that fails to trigger downstream
   workflows. Prevents a bot pull request sitting open and green after GitHub disabled its auto-merge.*
