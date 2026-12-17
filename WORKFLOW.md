@@ -15,7 +15,7 @@ assumes. Each guarantee names the **failure it prevents**, so the reason survive
 ## 0. The model at a glance
 
 homeassistant-purpleair ships **one target**: a **Home Assistant custom integration** distributed through
-[HACS][hacs] as a zip release. The integration's Python lives in
+the Home Assistant Marketplace ([HACS][hacs]) as a zip release. The integration's Python lives in
 [`custom_components/purpleair/`][integration-dir]. There is no compiled artifact. HACS is a
 **pull** distributor - it installs from a GitHub Release asset - so releasing is **dispatch-only**: a
 maintainer ships on demand, and ordinary merges never publish. Two workflows do the publishing work, plus a
@@ -30,7 +30,8 @@ daily tracker that keeps the test matrix current:
   NBGV `X.Y.Z`); a dispatch from `develop` cuts a **prerelease** (`X.Y.Z-g<sha>`). The **weekly schedule**
   re-runs the full test suite against the live HA matrix and **never publishes** - it is the main-side drift
   alarm complementing the tracker. There is **no `push` trigger**: a merge to `main` or `develop` never cuts
-  a release.
+  a release. Its first comment line is `# Publishing model: dispatch-only.` and a reason line follows.
+  The audit reads both against the publisher's `on:` keys.
 - **The HA-version tracker** ([`check-ha-version.yml`][check-ha-version-yml]) runs
   **daily**: it resolves the latest stable and beta Home Assistant versions from
   `pytest-homeassistant-custom-component` on PyPI and records them in `.github/ha-test-versions.json` via an
@@ -463,15 +464,17 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
 - **D3.3 Version floor + git height.** Output: `version.json` sets the major.minor floor (`1.0`), NBGV
   appends the git height (adjusted by `versionHeightOffset`, currently `-1`) as the patch, never bumped on a cadence. The NBGV version is stamped into
   `manifest.json` and drives the release tag; it is independent of the integration's `requirements` pins and
-  the HA test-matrix versions. *(Who raises the floor and when is a human-process rule in `OPERATIONS.md`.)*
+  the HA test-matrix versions. The maintainer moves the version by bumping the floor, per `GOVERNANCE.md`
+  "Release Model". *(Who raises the floor and when is a human-process rule in `OPERATIONS.md`.)*
 
 ### D4 - Release / publish
 
 - **D4.1 Publish only by dispatch - never on a merge or a schedule.** Output: `publish-release` triggers are
   `workflow_dispatch` and a weekly `schedule` only - there is **no `push` trigger** and no
   `PUBLISH_ON_MERGE`. The `publish` job is gated `github.event_name == 'workflow_dispatch'`, so the
-  schedule **retests and stops**. *Prevents per-merge release churn and a blind scheduled republish; HACS is
-  a pull model, so the maintainer ships on demand.*
+  schedule **retests and stops**. Which triggers publish is the repository's publishing model, and a Home
+  Assistant integration takes `dispatch-only`. *Prevents per-merge release churn and a blind scheduled
+  republish. HACS is a pull model, so the maintainer ships on demand.*
 - **D4.2 Publish exactly the dispatch branch.** Output: a dispatch publishes only `github.ref_name` -
   `main` -> stable, `develop` -> prerelease, gated by the `plan` job to `main`/`develop`. *Prevents
   publishing the wrong branch.* Under D4.8 the run cancels itself and a new dispatch of the same branch
@@ -568,6 +571,12 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   The caller also triggers on `auto_merge_disabled`. A short job then answers a disable the App recorded
   on a pull request the merge-bot armed. It re-arms one time, pinned to the head it read.
   Where every check is already green, a refused merge fails that job. That is visibility, not recovery.
+  The gate is the base's required checks, or every check on the head where the base requires none, never the
+  bump magnitude. The merge-bot merges directly once every check has passed and held for a one-minute
+  settle window. A failed check or a moved head fails the job. So does a head whose checks have not
+  passed and held for that window by the first poll at or after twenty minutes. It never repeats a failed
+  wait by itself, and the `branching-and-release-model` Skill states the recovery. Where the base's rules no
+  longer require status checks, it fails instead of arming.
   A disable a person made stays in place. Concurrency is keyed on the PR number.
   *Prevents two PRs colliding in auto-merge. Prevents a bot merge that fails to trigger downstream
   workflows. Prevents a bot pull request sitting open and green after GitHub disabled its auto-merge.*
