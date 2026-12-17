@@ -156,7 +156,7 @@ scheduled republish, and a develop tip dispatched as stable.*
 
 ### Release Model
 
-Each repository runs one publishing model, and its registry `releaseTrigger` declares it. The fleet has four.
+Each repository runs one publishing model, and its registry `releaseTrigger` declares it.
 
 | Model (`releaseTrigger`) | Triggers | A bot merge to `main` | The weekly `main` schedule |
 | --- | --- | --- | --- |
@@ -164,6 +164,14 @@ Each repository runs one publishing model, and its registry `releaseTrigger` dec
 | `scheduled` | `workflow_dispatch` and a weekly `schedule` | Publishes nothing | Publishes |
 | `scheduled-upstream-pin` | The `scheduled` set, plus a `push` to `main` naming only the upstream pin file | Publishes when it moves the pin | Publishes |
 | `bot-push` | `workflow_dispatch` and a `push` to `main` naming the shipped inputs | Publishes when it touches a shipped input | None |
+
+Choose a model by asking these questions in order, and take the first that answers yes. Where none does, choose
+`dispatch-only`:
+
+1. Does it wrap an upstream product whose new version should ship at once? Choose `scheduled-upstream-pin`.
+2. Is it an image whose dependency bumps can wait for a weekly rebuild? Choose `scheduled`.
+3. Does every code or dependency change to its shipped inputs have to ship, as for a package or a library asset
+   consumers take by version? Choose `bot-push`.
 
 This repository is `dispatch-only`. It is a Home Assistant integration that HACS pulls from a GitHub Release, so
 the maintainer ships on demand and no merge publishes.

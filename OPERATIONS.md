@@ -77,7 +77,7 @@ Bumping the matrix `minimum` is intentional and rare. Do it in one pull request 
 - The version in the header comment of the [`ha-test-matrix`](./.github/actions/ha-test-matrix/action.yml) action, and the API it names as the reason.
 - Any code that needs the newer API.
 
-Leave the `requirements.txt` `homeassistant==` pin alone, since it tracks `latest-stable` rather than the minimum. Consider raising the base `major.minor` in [`version.json`](./version.json) in the same change. Dropping older Home Assistant versions breaks users still on them.
+Leave the `requirements.txt` `homeassistant==` pin alone, since it tracks `latest-stable` rather than the minimum. Consider raising the base `major.minor` in [`version.json`](./version.json) in the same change, which also adds the `HISTORY.md` entry naming the new line. Dropping older Home Assistant versions breaks users still on them.
 
 ### Test Against the Live API
 
