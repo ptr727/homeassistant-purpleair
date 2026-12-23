@@ -270,8 +270,8 @@ A pull request exercises its own workflow files. No change waits to reach `main`
 - **A dispatched publish uses that branch's workflows**, so a workflow change is usable on the branch that
   introduces it.
 - **A fork's pull request runs the same gate**, with a read-only token and no repository secrets. Its
-  Codecov upload is tokenless and best-effort, so it never reds the gate. GitHub can hold a first-time
-  contributor's run for a maintainer's approval. See D6.
+  Codecov upload is tokenless and best-effort, so it never reds the gate. See D6. Who may open a pull
+  request is `GOVERNANCE.md` "PR Review Etiquette".
 
 ### Self-sufficiency: automatic updates and HA-version tracking
 
@@ -448,6 +448,9 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   job, and hassfest, HACS validate, and pyright through the `validate` hook. The matrix legs are `minimum`,
   `latest-stable`, `latest-stable-min-lib`, and `latest-beta` when non-null, and all gate equally. A failure
   in any of these checks reds the suite.
+  A check the hub task cannot express takes its own validator job beside the hub call, never in its
+  place. The aggregator then requires both jobs, the publisher runs both, and `publish` needs both. This
+  repository has no such job.
 - **D1.3 Lint and type-checks are enforced in CI.** Output: ruff, mypy, and pyright run in CI from the same
   config files the editor uses (`.ruff.toml`, `pyrightconfig.json`, and `pyproject.toml`'s `[tool.mypy]`).
   Therefore a style or typing defect cannot reach the branch on editor-faith. *(There is no CSharpier or
@@ -631,7 +634,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   in lockstep with the hub's `repo-config/` payloads.
 - **D9.3** Multi-line bash `run:` blocks start `set -Eeuo pipefail`. Multi-line `if:` uses `>-`.
 - **D9.4** Line endings follow `.editorconfig` (LF); `.github/ha-test-versions.json` is written with
-  `ensure_ascii=False` to preserve its non-ASCII `$comment` without a noisy diff.
+  `ensure_ascii=False`, so non-ASCII text is written as is rather than escaped. The file is plain ASCII today.
 - **D9.5 No decorative / dropped workflows.** No date-badge, no codegen, no NuGet/Docker task, no
   `PUBLISH_ON_MERGE` variable, no broad `push` publish trigger. The `check-ha-version` tracker and the
   merge-bot's `ha-version-bump/` rule are **kept**, since this repo uses them.

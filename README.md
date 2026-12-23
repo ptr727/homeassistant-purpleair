@@ -290,8 +290,9 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 - **Branching workflow**:
   - Feature branch -> `develop` via **squash merge**; `develop` -> `main` via **merge commit**. Both methods are pinned in the branch rulesets.
-  - CI runs on every pull request, including pull requests from forks. The release zip is smoke-built only when the integration or its build inputs change.
-  - Dependabot and the HA-version-bump bot target `develop` and auto-merge once the required check passes.
+  - Only a collaborator opens a pull request, per [`GOVERNANCE.md`][governance] "PR Review Etiquette". Anyone else files an issue in [Issues][issues-link].
+  - CI runs on every pull request. The release zip is smoke-built only when the integration or its build inputs change.
+  - Dependabot targets `main` and `develop`, and the HA-version-bump bot targets `develop`. Their pull requests auto-merge once the required check passes.
   - See [`WORKFLOW.md`][workflow] and [`OPERATIONS.md`][operations] for the full release flow and HA-version-bump process.
 - **Code style**:
   - [ruff][ruff-link] (config in [`.ruff.toml`][ruff-config]), `mypy --strict`, and `pyright`. See [`CODESTYLE.md`][codestyle] and [`.editorconfig`][editorconfig]. Apply auto-fixes with `scripts/fix`, verify with `scripts/lint` (CI runs the same checks).
@@ -377,6 +378,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [codestyle]: ./CODESTYLE.md
 [devcontainer]: ./DEVCONTAINER.md
 [editorconfig]: ./.editorconfig
+[governance]: ./GOVERNANCE.md
 [history]: ./HISTORY.md
 [license]: ./LICENSE
 [notice]: ./NOTICE
