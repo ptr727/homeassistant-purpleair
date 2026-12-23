@@ -238,7 +238,8 @@ caller that holds Python directories and no such selector.
   in three slots. `minimum` is hand-maintained and must match `hacs.json`'s `homeassistant`. `latest-stable`
   and `latest-beta` are bot-maintained, and the beta slot is omitted when null. The
   [`install-test-deps`][install-test-deps] hook installs each leg's `homeassistant==` and
-  `pytest-homeassistant-custom-component==` pins over the base install. The task runs pytest under the
+  `pytest-homeassistant-custom-component==` pins over the base install. It then applies that Home Assistant
+  version's own `package_constraints.txt` to them. The task runs pytest under the
   `--cov` selector in `pyproject.toml` and uploads coverage to Codecov, flagged `python-<label>` per leg.
   `latest-stable` runs a second leg, `latest-stable-min-lib`. That leg and `minimum` replace the
   `requirements-test.txt` pin of `ptr727-aiopurpleair` with the manifest's `>=` minimum. The hook also runs
@@ -269,8 +270,8 @@ A pull request exercises its own workflow files. No change waits to reach `main`
 - **A dispatched publish uses that branch's workflows**, so a workflow change is usable on the branch that
   introduces it.
 - **A fork's pull request runs the same gate**, with a read-only token and no repository secrets. Its
-  Codecov upload is tokenless and best-effort, so it never reds the gate. GitHub can hold a first-time
-  contributor's run for a maintainer's approval. See D6.
+  Codecov upload is tokenless and best-effort, so it never reds the gate. See D6. Who may open a pull
+  request is `GOVERNANCE.md` "PR Review Etiquette".
 
 ### Self-sufficiency: automatic updates and HA-version tracking
 
@@ -447,6 +448,9 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   job, and hassfest, HACS validate, and pyright through the `validate` hook. The matrix legs are `minimum`,
   `latest-stable`, `latest-stable-min-lib`, and `latest-beta` when non-null, and all gate equally. A failure
   in any of these checks reds the suite.
+  A check the hub task cannot express takes its own validator job beside the hub call, never in its
+  place. The aggregator then requires both jobs, the publisher runs both, and `publish` needs both. This
+  repository has no such job.
 - **D1.3 Lint and type-checks are enforced in CI.** Output: ruff, mypy, and pyright run in CI from the same
   config files the editor uses (`.ruff.toml`, `pyrightconfig.json`, and `pyproject.toml`'s `[tool.mypy]`).
   Therefore a style or typing defect cannot reach the branch on editor-faith. *(There is no CSharpier or
@@ -513,7 +517,8 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   suite against `main` and creates **no** release (`publish` is dispatch-only). *Prevents a duplicate
   or unintended scheduled release while still surfacing upstream HA drift.* *(A dispatch whose tag already
   exists refreshes that release, which is the hub task's `workflow_dispatch` path, and the schedule never
-  reaches `publish`.)*
+  reaches `publish`. The task reads the tag's release through `gh api`. A failed read other than a 404
+  fails the job rather than reading as no release.)*
 - **D4.6 Publish is tested as built.** Output: the publisher runs the same hub validate task with the same
   inputs (the D1.2 suite) as its `validate` job. `publish` requires `needs.validate.result == 'success'`,
   never `skipped`/`failure`/`cancelled`, so a regressed tip cannot ship. It is the identical definition CI
@@ -630,7 +635,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   in lockstep with the hub's `repo-config/` payloads.
 - **D9.3** Multi-line bash `run:` blocks start `set -Eeuo pipefail`. Multi-line `if:` uses `>-`.
 - **D9.4** Line endings follow `.editorconfig` (LF); `.github/ha-test-versions.json` is written with
-  `ensure_ascii=False` to preserve its non-ASCII `$comment` without a noisy diff.
+  `ensure_ascii=False`, so non-ASCII text is written as is rather than escaped. The file is plain ASCII today.
 - **D9.5 No decorative / dropped workflows.** No date-badge, no codegen, no NuGet/Docker task, no
   `PUBLISH_ON_MERGE` variable, no broad `push` publish trigger. The `check-ha-version` tracker and the
   merge-bot's `ha-version-bump/` rule are **kept**, since this repo uses them.
