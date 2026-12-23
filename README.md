@@ -289,7 +289,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 - **Branching workflow**:
   - Feature branch -> `develop` via **squash merge**; `develop` -> `main` via **merge commit**. Both methods are pinned in the branch rulesets.
-  - Only a collaborator opens a pull request, per [`GOVERNANCE.md`][governance] "PR Review Etiquette". Anyone else files an issue in [Issues][issues-link].
+  - Only a collaborator, or one of the repository's own bots, opens a pull request, per [`GOVERNANCE.md`][governance] "PR Review Etiquette". Anyone else files an issue in [Issues][issues-link].
   - CI runs on every pull request. The release zip is smoke-built only when the integration or its build inputs change.
   - Dependabot targets `main` and `develop`, and the HA-version-bump bot targets `develop`. Their pull requests auto-merge once the required check passes.
   - See [`WORKFLOW.md`][workflow] and [`OPERATIONS.md`][operations] for the full release flow and HA-version-bump process.
