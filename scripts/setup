@@ -201,10 +201,6 @@ uv pip install --requirement requirements-test.txt
 # The constraints file must match the installed Home Assistant, since another version's file gives uv no solution.
 # So the requirements install once to provide that file, and again under it.
 ha_constraints="$(python -c 'import signal; signal.signal(signal.SIGINT, signal.SIG_DFL); import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
-if [[ ! -f "${ha_constraints}" ]]; then
-    echo "scripts/setup: Home Assistant has no constraints file at ${ha_constraints}" >&2
-    exit 1
-fi
 uv pip install --constraint "${ha_constraints}" --requirement requirements.txt --requirement requirements-test.txt
 
 # Pre-install the frontend package HA expects. HA installs it at runtime
