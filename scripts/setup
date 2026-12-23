@@ -169,10 +169,10 @@ install_verified() {
     run_child python3 -c "${verify_py}" "$@"
 }
 
-# The dev toolchain is uv-managed. Ensure uv is present, create the .venv, and
-# install the pinned dependencies into it. requirements*.txt stay the single
-# source of truth - CI installs the same files via pip (the HA-version matrix
-# needs pip), so only the local dev environment uses uv.
+# The dev toolchain is uv-managed.
+# Ensure uv is present, create the .venv, and install the pinned dependencies into it.
+# The requirements*.txt files name the direct pins, and Home Assistant's package_constraints.txt then decides the versions it lists.
+# CI installs the same requirements files with uv pip.
 # uv provisions the dev environment. In the devcontainer it is installed by the
 # ghcr.io/devcontainers-extra/features/uv feature; on a bare host install it once
 # (https://docs.astral.sh/uv/). We require it rather than fetching a remote install
@@ -198,6 +198,8 @@ fi
 source .venv/bin/activate
 uv pip install --requirement requirements.txt
 uv pip install --requirement requirements-test.txt
+# The constraints file must match the installed Home Assistant, since another version's file gives uv no solution.
+# So the requirements install once to provide that file, and again under it.
 ha_constraints="$(python -c 'import signal; signal.signal(signal.SIGINT, signal.SIG_DFL); import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
 if [[ ! -f "${ha_constraints}" ]]; then
     echo "scripts/setup: Home Assistant has no constraints file at ${ha_constraints}" >&2

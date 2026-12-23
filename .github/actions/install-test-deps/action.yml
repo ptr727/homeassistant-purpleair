@@ -42,6 +42,8 @@ runs:
         uv pip install --python .venv/bin/python \
           "homeassistant==$ha" \
           "pytest-homeassistant-custom-component==$hacc"
+        # The constraints file must match the installed Home Assistant, since another version's file gives uv no solution.
+        # So the leg installs once to provide that file, and again under it.
         constraints=$(.venv/bin/python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
         if [[ ! -f "$constraints" ]]; then
           echo "::error::Home Assistant $ha has no constraints file at $constraints"
