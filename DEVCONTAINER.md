@@ -14,6 +14,8 @@ pytest            # run the test suite (in the .venv, after scripts/setup)
 
 `scripts/lint` is the CI gate - it fails non-zero on any ruff, format, `mypy --strict`, or `pyright` violation so "green locally" matches "green on GitHub". When it fails on an auto-fixable issue, run `scripts/fix` and re-run lint.
 
+`scripts/setup` applies Home Assistant's own `package_constraints.txt` to the requirements, so local tests use the library versions Home Assistant lists.
+
 `scripts/setup` clones the `aiopurpleair/` folder (from [`ptr727/aiopurpleair`][aiopurpleair-repo-link], gitignored) and installs it **editable** via `uv pip install`, so local library edits flow into both `scripts/develop` and pytest without round-tripping through PyPI. It does not run the library's own [uv][uv-link] setup unless you set `RUN_AIOPURPLEAIR_SETUP=1`; to run the library's own suite, `cd aiopurpleair && uv sync --all-groups && uv run pytest`.
 
 Each script is wired as a VS Code task in [.vscode/tasks.json](.vscode/tasks.json) (**Command Palette -> Tasks: Run Task**):
