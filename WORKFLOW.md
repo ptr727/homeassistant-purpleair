@@ -238,7 +238,8 @@ caller that holds Python directories and no such selector.
   in three slots. `minimum` is hand-maintained and must match `hacs.json`'s `homeassistant`. `latest-stable`
   and `latest-beta` are bot-maintained, and the beta slot is omitted when null. The
   [`install-test-deps`][install-test-deps] hook installs each leg's `homeassistant==` and
-  `pytest-homeassistant-custom-component==` pins over the base install. The task runs pytest under the
+  `pytest-homeassistant-custom-component==` pins over the base install. It then applies that Home Assistant
+  version's own `package_constraints.txt` to them. The task runs pytest under the
   `--cov` selector in `pyproject.toml` and uploads coverage to Codecov, flagged `python-<label>` per leg.
   `latest-stable` runs a second leg, `latest-stable-min-lib`. That leg and `minimum` replace the
   `requirements-test.txt` pin of `ptr727-aiopurpleair` with the manifest's `>=` minimum. The hook also runs

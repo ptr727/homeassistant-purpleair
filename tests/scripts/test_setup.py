@@ -27,7 +27,7 @@ pytestmark = pytest.mark.skipif(
 # The curl stub records its process ID and blocks, holding the run inside the download snippet until it is stopped.
 STUBS = {
     "uv": '#!/bin/sh\nif [ "$1" = venv ]; then mkdir -p .venv/bin && : > .venv/bin/activate; fi\n',
-    "python": "#!/bin/sh\nexit 0\n",
+    "python": '#!/bin/sh\ncase "$*" in *package_constraints*) : > constraints.txt; echo constraints.txt ;; esac\n',
     "git": "#!/bin/sh\necho 'fatal: not a git repository' >&2\nexit 128\n",
     "markdownlint-cli2": "#!/bin/sh\necho 'markdownlint-cli2 v0.22.1'\n",
     "npm": "#!/bin/sh\nexit 0\n",

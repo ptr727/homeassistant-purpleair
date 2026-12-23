@@ -275,7 +275,7 @@ tests/
 
 ### Tests
 
-- `pytest` with the configuration in `pyproject.toml` `[tool.pytest.ini_options]` (`asyncio_mode = "auto"`, `testpaths = ["tests"]`). Install `requirements-test.txt` first, then invoke `pytest`. Tests build on `pytest-homeassistant-custom-component`.
+- `pytest` with the configuration in `pyproject.toml` `[tool.pytest.ini_options]` (`asyncio_mode = "auto"`, `testpaths = ["tests"]`). Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`, then invoke `pytest`. Tests build on `pytest-homeassistant-custom-component`.
 - Tests live under `tests/components/purpleair/`, one test file per module under test, named `test_<module>.py`. The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
 - Test functions named `test_<scenario>_<expected_behavior>` - descriptive, not numbered.
 - Use fixtures (defined in `conftest.py` for shared ones, or per-test for narrowly-scoped) instead of setup/teardown methods.

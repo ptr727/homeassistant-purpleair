@@ -198,6 +198,12 @@ fi
 source .venv/bin/activate
 uv pip install --requirement requirements.txt
 uv pip install --requirement requirements-test.txt
+ha_constraints="$(python -c 'import signal; signal.signal(signal.SIGINT, signal.SIG_DFL); import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+if [[ ! -f "${ha_constraints}" ]]; then
+    echo "scripts/setup: Home Assistant has no constraints file at ${ha_constraints}" >&2
+    exit 1
+fi
+uv pip install --constraint "${ha_constraints}" --requirement requirements.txt --requirement requirements-test.txt
 
 # Pre-install the frontend package HA expects. HA installs it at runtime
 # otherwise, which races the frontend component's setup and drops HA into
