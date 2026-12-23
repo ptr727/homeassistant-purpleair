@@ -633,7 +633,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   in lockstep with the hub's `repo-config/` payloads.
 - **D9.3** Multi-line bash `run:` blocks start `set -Eeuo pipefail`. Multi-line `if:` uses `>-`.
 - **D9.4** Line endings follow `.editorconfig` (LF); `.github/ha-test-versions.json` is written with
-  `ensure_ascii=False` to preserve its non-ASCII `$comment` without a noisy diff.
+  `ensure_ascii=False`, so non-ASCII text is written as is rather than escaped. The file is plain ASCII today.
 - **D9.5 No decorative / dropped workflows.** No date-badge, no codegen, no NuGet/Docker task, no
   `PUBLISH_ON_MERGE` variable, no broad `push` publish trigger. The `check-ha-version` tracker and the
   merge-bot's `ha-version-bump/` rule are **kept**, since this repo uses them.
