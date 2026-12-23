@@ -309,6 +309,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [CodeRabbit][coderabbit-link]: AI code review service.
 - [Create Pull Request][create-pull-request-link]: GitHub action that opens a pull request from workspace changes.
 - [cspell][cspell-link]: Spell checker.
+- [Docker][docker-link]: Container build and runtime platform.
 - [editorconfig-checker][editorconfig-checker-link]: Line-ending and whitespace linter.
 - [GitHub Actions][github-actions-link]: CI and automation runner.
 - [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
@@ -391,13 +392,14 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 <!-- External -->
 
-[airnow-aqi-link]: https://www.airnow.gov/aqi/aqi-basics/
 [actionlint-link]: https://github.com/rhysd/actionlint
+[airnow-aqi-link]: https://www.airnow.gov/aqi/aqi-basics/
 [codecov-link]: https://about.codecov.io/
 [coderabbit-link]: https://www.coderabbit.ai/
 [coverage-link]: https://app.codecov.io/gh/ptr727/homeassistant-purpleair
 [create-pull-request-link]: https://github.com/marketplace/actions/create-pull-request
 [cspell-link]: https://cspell.org
+[docker-link]: https://www.docker.com/
 [editorconfig-checker-link]: https://github.com/editorconfig-checker/editorconfig-checker
 [epa-pm25-link]: https://cfpub.epa.gov/si/si_public_record_report.cfm?dirEntryId=353088&Lab=CEMM
 [free-points-link]: https://community.purpleair.com/t/api-points-for-sensor-owners/7525

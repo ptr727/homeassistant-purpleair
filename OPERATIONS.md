@@ -40,7 +40,7 @@ uvx --from editorconfig-checker ec
 uvx --from shfmt-py shfmt -d scripts/*
 ```
 
-The VS Code **Lint** tasks in [`.vscode/tasks.json`](./.vscode/tasks.json) run the EditorConfig, workflow, Markdown, spelling, ShellCheck, shfmt, EOL configuration, and prose checks on demand. The first six of those need Docker.
+The VS Code **Lint** tasks in [`.vscode/tasks.json`](./.vscode/tasks.json) run the EditorConfig, workflow, Markdown, spelling, ShellCheck, shfmt, EOL configuration, and prose checks on demand. The first six of those need Docker. **Lint: All** runs those and the **Lint: ruff + mypy + pyright (verify)** task.
 
 The composite-action shellcheck has no one-line form of its own. Run the hub's repository gate from a fresh hub checkout, `python3 <hub>/.github/actions/repo-gate/repo_gate.py --root . --check composite-actions`, which runs both halves the CI step runs.
 

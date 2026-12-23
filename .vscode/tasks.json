@@ -178,6 +178,7 @@
             "label": "Lint: All",
             "dependsOrder": "sequence",
             "dependsOn": [
+                "Lint: ruff + mypy + pyright (verify)",
                 "Lint: EditorConfig",
                 "Lint: Workflows",
                 "Lint: Markdown",

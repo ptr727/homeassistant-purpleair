@@ -1,7 +1,7 @@
 # The Python hooks run the tools requirements*.txt pins, from the .venv scripts/setup builds, so they match CI.
 # Type checking also needs Home Assistant installed there to resolve the integration's imports.
-# Install it with `uv tool install pre-commit` once per host.
-# Enable it once per clone with `python3 hub_fetch_run.py scripts/enable_hooks.py`.
+# `scripts/setup` installs pre-commit with `uv tool install pre-commit`, and enables the hook in a base clone outside a container.
+# To enable it by hand, run `python3 hub_fetch_run.py scripts/enable_hooks.py` once per clone, on the host for a bind-mounted checkout.
 # The prose/EOL hooks fetch their scripts fresh from ptr727/ProjectTemplate's `main` branch via hub_fetch_run.py, rather than vendoring or pinning a copy.
 # A fetch failure fails the commit, and it never silently skips the gate.
 repos:
