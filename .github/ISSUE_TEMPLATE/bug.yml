@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Use this form **only for bug reports**. For feature requests or general
-        questions, use [Discussions](https://github.com/ptr727/homeassistant-purpleair/discussions).
+        questions, [open a blank issue](https://github.com/ptr727/homeassistant-purpleair/issues/new).
 
         Search [existing issues](https://github.com/ptr727/homeassistant-purpleair/issues?q=is%3Aissue+label%3Abug)
         before opening a new one.

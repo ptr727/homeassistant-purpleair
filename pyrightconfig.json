@@ -1,6 +1,7 @@
 {
   "include": ["custom_components/purpleair", "tests"],
   "extraPaths": ["./custom_components"],
+  "pythonPlatform": "Linux",
   "typeCheckingMode": "basic",
   "reportUnnecessaryComparison": "error",
   "reportIncompatibleVariableOverride": "error"
