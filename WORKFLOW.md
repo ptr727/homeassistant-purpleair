@@ -517,7 +517,8 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   suite against `main` and creates **no** release (`publish` is dispatch-only). *Prevents a duplicate
   or unintended scheduled release while still surfacing upstream HA drift.* *(A dispatch whose tag already
   exists refreshes that release, which is the hub task's `workflow_dispatch` path, and the schedule never
-  reaches `publish`.)*
+  reaches `publish`. The task reads the tag's release through `gh api`. A failed read other than a 404
+  fails the job rather than reading as no release.)*
 - **D4.6 Publish is tested as built.** Output: the publisher runs the same hub validate task with the same
   inputs (the D1.2 suite) as its `validate` job. `publish` requires `needs.validate.result == 'success'`,
   never `skipped`/`failure`/`cancelled`, so a regressed tip cannot ship. It is the identical definition CI
