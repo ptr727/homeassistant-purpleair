@@ -447,6 +447,9 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   job, and hassfest, HACS validate, and pyright through the `validate` hook. The matrix legs are `minimum`,
   `latest-stable`, `latest-stable-min-lib`, and `latest-beta` when non-null, and all gate equally. A failure
   in any of these checks reds the suite.
+  A check the hub task cannot express takes its own validator job beside the hub call, never in its
+  place. The aggregator, the publisher's `validate` gate, and `publish` then require that job too. This
+  repository has no such job.
 - **D1.3 Lint and type-checks are enforced in CI.** Output: ruff, mypy, and pyright run in CI from the same
   config files the editor uses (`.ruff.toml`, `pyrightconfig.json`, and `pyproject.toml`'s `[tool.mypy]`).
   Therefore a style or typing defect cannot reach the branch on editor-faith. *(There is no CSharpier or
@@ -513,7 +516,8 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   suite against `main` and creates **no** release (`publish` is dispatch-only). *Prevents a duplicate
   or unintended scheduled release while still surfacing upstream HA drift.* *(A dispatch whose tag already
   exists refreshes that release, which is the hub task's `workflow_dispatch` path, and the schedule never
-  reaches `publish`.)*
+  reaches `publish`. The task reads the tag's release through `gh api`, and a failed read other than a 404
+  fails the job rather than reading as no release.)*
 - **D4.6 Publish is tested as built.** Output: the publisher runs the same hub validate task with the same
   inputs (the D1.2 suite) as its `validate` job. `publish` requires `needs.validate.result == 'success'`,
   never `skipped`/`failure`/`cancelled`, so a regressed tip cannot ship. It is the identical definition CI
