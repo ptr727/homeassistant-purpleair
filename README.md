@@ -6,7 +6,7 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 
 ## Build and Distribution <!-- omit from toc -->
 
-- **Source Code**: [GitHub][github-link] for source, issues, discussions, and CI/CD pipelines.
+- **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
 - **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that HACS installs.
 
 ### Build Status <!-- omit from toc -->
@@ -280,9 +280,8 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 ## Questions or Issues
 
 - **General questions**:
-  - Use the [Discussions][discussions-link] forum for general questions.
+  - File an issue in [Issues][issues-link].
 - **Bug reports**:
-  - Ask in the [Discussions][discussions-link] forum if you are not sure if it is a bug.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
 
@@ -305,6 +304,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 The third-party tools, libraries, and actions this project depends on.
 
+- [actionlint][actionlint-link]: GitHub Actions workflow linter.
 - [Codecov][codecov-link]: Coverage reporting service.
 - [CodeRabbit][coderabbit-link]: AI code review service.
 - [Create Pull Request][create-pull-request-link]: GitHub action that opens a pull request from workspace changes.
@@ -329,6 +329,8 @@ The third-party tools, libraries, and actions this project depends on.
 - [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
 - [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
+- [ShellCheck][shellcheck-link]: Shell script linter.
+- [shfmt][shfmt-link]: Shell script formatter.
 - [uv][uv-link]: Python package and project manager.
 
 ## Credits
@@ -367,7 +369,6 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 [actions-link]: https://github.com/ptr727/homeassistant-purpleair/actions
 [commits-link]: https://github.com/ptr727/homeassistant-purpleair/commits/main
-[discussions-link]: https://github.com/ptr727/homeassistant-purpleair/discussions
 [github-link]: https://github.com/ptr727/homeassistant-purpleair
 [issues-link]: https://github.com/ptr727/homeassistant-purpleair/issues
 [releases-link]: https://github.com/ptr727/homeassistant-purpleair/releases
@@ -391,6 +392,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 <!-- External -->
 
 [airnow-aqi-link]: https://www.airnow.gov/aqi/aqi-basics/
+[actionlint-link]: https://github.com/rhysd/actionlint
 [codecov-link]: https://about.codecov.io/
 [coderabbit-link]: https://www.coderabbit.ai/
 [coverage-link]: https://app.codecov.io/gh/ptr727/homeassistant-purpleair
@@ -429,4 +431,6 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [qodo-link]: https://www.qodo.ai/
 [qualityscale-rules-link]: https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/
 [ruff-link]: https://docs.astral.sh/ruff/
+[shellcheck-link]: https://www.shellcheck.net/
+[shfmt-link]: https://github.com/mvdan/sh
 [uv-link]: https://docs.astral.sh/uv/

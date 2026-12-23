@@ -11,6 +11,7 @@ addopts = ["-ra", "--cov=custom_components/purpleair", "--cov-branch"]
 files = ["custom_components/purpleair"]
 strict = true
 follow_imports = "silent"
+platform = "linux"
 
 # Pylint isn't part of the CI gate (scripts/lint runs ruff + mypy --strict),
 # but the VS Code Python extension surfaces pylint diagnostics inline. Most

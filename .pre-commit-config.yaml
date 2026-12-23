@@ -1,5 +1,9 @@
 # The Python hooks run the tools requirements*.txt pins, from the .venv scripts/setup builds, so they match CI.
 # Type checking also needs Home Assistant installed there to resolve the integration's imports.
+# Install it with `uv tool install pre-commit` once per host.
+# Enable it once per clone with `python3 hub_fetch_run.py scripts/enable_hooks.py`.
+# The prose/EOL hooks fetch their scripts fresh from ptr727/ProjectTemplate's `main` branch via hub_fetch_run.py, rather than vendoring or pinning a copy.
+# A fetch failure fails the commit, and it never silently skips the gate.
 repos:
   - repo: local
     hooks:
@@ -15,12 +19,12 @@ repos:
         fail_fast: true
       - id: ruff-format
         name: ruff format --check
-        entry: .venv/bin/ruff format . --check
+        entry: .venv/bin/ruff format . --check --extend-exclude ./hub_fetch_run.py --force-exclude
         language: system
         pass_filenames: false
       - id: ruff-check
         name: ruff check
-        entry: .venv/bin/ruff check .
+        entry: .venv/bin/ruff check . --extend-exclude ./hub_fetch_run.py --force-exclude
         language: system
         pass_filenames: false
       - id: mypy

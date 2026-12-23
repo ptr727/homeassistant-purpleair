@@ -176,9 +176,9 @@ Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `
 
 | Tool | Role | Config |
 |---|---|---|
-| [uv](https://docs.astral.sh/uv/) | dependency install into the dev `.venv` (CI uses pip) | `requirements.txt`, `requirements-test.txt` |
+| [uv](https://docs.astral.sh/uv/) | dependency install into the `.venv`, locally and in CI | `requirements.txt`, `requirements-test.txt` |
 | [ruff](https://docs.astral.sh/ruff/) | lint + format + import sort | `.ruff.toml` (repo root) |
-| [mypy](https://mypy-lang.org/) | strict type gate | `[tool.mypy]` in `pyproject.toml` (`strict`, `follow_imports = "silent"`) |
+| [mypy](https://mypy-lang.org/) | strict type gate | `[tool.mypy]` in `pyproject.toml` (`strict`, `follow_imports = "silent"`, `platform = "linux"`) |
 | [pyright](https://microsoft.github.io/pyright/) | type checker | `pyrightconfig.json` |
 | [pytest](https://docs.pytest.org/) | test runner | `pyproject.toml` `[tool.pytest.ini_options]` |
 
@@ -251,7 +251,7 @@ tests/
 - **Use modern syntax**: `list[int]` not `List[int]`, `dict[str, X]` not `Dict[str, X]`, `X | None` not `Optional[X]`, `from __future__ import annotations` only when needed for forward references.
 - **Pyright framework warts get a narrow, explained ignore.** When pyright flags a Home Assistant typing wart, such as `DataUpdateCoordinator.data` typed as the generic `_DataT` but `None` until the first refresh, or `Entity.*` declared as `cached_property` while `CoordinatorEntity` re-declares them as plain `@property`, prefer a narrow `# pyright: ignore[<rule>]` with a why-comment over disabling the rule. For high-volume false positives in a single test file, a per-file `# pyright: <rule>=false` directive at the top with a rationale comment is acceptable, as in [`tests/components/purpleair/test_config_flow.py`](./tests/components/purpleair/test_config_flow.py). `pyrightconfig.json` escalates `reportUnnecessaryComparison` and `reportIncompatibleVariableOverride` to errors.
 - **`Final` annotation form.** Declare module-level constants with `Final`, never a plain assignment. Use `FOO: Final[<type>] = <value>` when the type is broader than the value, such as `API_KEY: Final[str] = "placeholder-key"` or `THRESHOLD: Final[timedelta] = timedelta(...)`, which is the form for production constants and most test fixtures. Use bare `FOO: Final = "<value>"` **only** when the constant is a TypedDict key and pyright's structural match needs the literal type preserved, such as `context={CONF_SOURCE: CONF_SOURCE_USER}` against Home Assistant's `ConfigFlowContext`, since `Final[str]` widens to `str` and breaks that match. Document the bare form with a comment so a later cleanup does not "fix" it. Never write `FOO: Final[Literal["x"]] = "x"`, which ruff PYI064 flags as redundant.
-- **Don't add `# type: ignore` to silence type errors without a comment** explaining the constraint. If a recurring false positive needs suppression, configure it project-wide in `pyrightconfig.json` (pyright) or via the `scripts/lint` mypy flags. A new port doesn't change this - fix freshly surfaced type errors rather than muting them (see [Analyzer Diagnostics and Suppressions](#analyzer-diagnostics-and-suppressions)).
+- **Don't add `# type: ignore` to silence type errors without a comment** explaining the constraint. If a recurring false positive needs suppression, configure it project-wide in `pyrightconfig.json` (pyright) or in `pyproject.toml` `[tool.mypy]` (mypy). A new port doesn't change this, so fix freshly surfaced type errors rather than muting them (see [Analyzer Diagnostics and Suppressions](#analyzer-diagnostics-and-suppressions)).
 
 #### Naming
 

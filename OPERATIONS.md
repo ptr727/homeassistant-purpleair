@@ -40,6 +40,8 @@ uvx --from editorconfig-checker ec
 uvx --from shfmt-py shfmt -d scripts/*
 ```
 
+The VS Code **Lint** tasks in [`.vscode/tasks.json`](./.vscode/tasks.json) run the EditorConfig, workflow, Markdown, spelling, ShellCheck, shfmt, EOL configuration, and prose checks on demand. The first six of those need Docker.
+
 The composite-action shellcheck has no one-line form of its own. Run the hub's repository gate from a fresh hub checkout, `python3 <hub>/.github/actions/repo-gate/repo_gate.py --root . --check composite-actions`, which runs both halves the CI step runs.
 
 **What CI cannot exercise is the integration running inside Home Assistant.** `scripts/develop` boots a local Home Assistant against the gitignored `config/` directory with this integration loaded, on port 8123. A change to the config flow, entity naming, translations, or device registry behavior is worth a manual pass through the UI before merge, since the test harness mocks the parts a user sees. [`DEVCONTAINER.md`](./DEVCONTAINER.md) covers running and debugging it.
