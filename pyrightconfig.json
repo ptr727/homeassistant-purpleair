@@ -4,6 +4,7 @@
   "pythonPlatform": "Linux",
   "typeCheckingMode": "strict",
   "reportUnnecessaryTypeIgnoreComment": "error",
+  "enableTypeIgnoreComments": false,
   "reportUnnecessaryComparison": "error",
   "reportIncompatibleVariableOverride": "error"
 }
