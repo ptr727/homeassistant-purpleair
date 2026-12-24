@@ -10,11 +10,6 @@ from aiopurpleair.models.keys import GetKeysResponse
 from aiopurpleair.models.organizations import GetOrganizationResponse
 from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, load_fixture  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
-from pytest_homeassistant_custom_component.syrupy import (  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
-    HomeAssistantSnapshotExtension,
-    HomeAssistantSnapshotSerializer,
-)
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.purpleair.const import (
@@ -31,6 +26,12 @@ from homeassistant.const import CONF_API_KEY, CONF_SHOW_ON_MAP, EntityStateAttri
 from homeassistant.core import HomeAssistant
 
 from .const import TEST_API_KEY, TEST_SENSOR_INDEX1
+from .helpers import (
+    HomeAssistantSnapshotExtension,
+    HomeAssistantSnapshotSerializer,
+    MockConfigEntry,
+    load_fixture,
+)
 
 # HA 2026.7 replaced several plain-string mapping keys with StrEnum members:
 # entity-registry `capabilities` keys became SensorEntityCapabilityAttribute and

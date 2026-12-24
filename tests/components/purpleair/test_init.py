@@ -5,10 +5,6 @@ from types import MappingProxyType
 
 import attr
 import pytest
-from pytest_homeassistant_custom_component.common import (  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
-    MockConfigEntry,
-    mock_device_registry,
-)
 
 from custom_components.purpleair import (
     async_migrate_entry,
@@ -43,6 +39,7 @@ from .const import (
     TEST_SENSOR_INDEX1,
     TEST_SENSOR_INDEX2,
 )
+from .helpers import MockConfigEntry, mock_device_registry
 
 
 async def test_load_unload(

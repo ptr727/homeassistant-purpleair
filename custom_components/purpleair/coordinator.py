@@ -114,6 +114,16 @@ def _empty_response() -> GetSensorsResponse:
     )
 
 
+def coordinator_data[_DataT](
+    coordinator: DataUpdateCoordinator[_DataT],
+) -> _DataT | None:
+    """Return the coordinator data, which is None until a refresh succeeds.
+
+    Home Assistant types DataUpdateCoordinator.data as never None.
+    """
+    return coordinator.data
+
+
 class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
     """Define a PurpleAir-specific coordinator.
 

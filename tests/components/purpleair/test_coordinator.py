@@ -14,10 +14,6 @@ from aiopurpleair.models.organizations import GetOrganizationResponse
 from aiopurpleair.models.sensors import GetSensorsResponse
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import (  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.purpleair.const import (
     CONF_SENSOR,
@@ -44,6 +40,7 @@ from .const import (
     TEST_SENSOR_INDEX2,
     TEST_SENSOR_READ_KEY,
 )
+from .helpers import MockConfigEntry, async_fire_time_changed
 
 
 async def test_coordinator_calls_api_with_configured_indices(

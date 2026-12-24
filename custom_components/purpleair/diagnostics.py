@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data  # pyright: ignore[reportUnknownVariableType]  # Home Assistant annotates a bare dict
+from homeassistant.components import diagnostics as ha_diagnostics
 from homeassistant.const import (
     CONF_API_KEY,
     CONF_LATITUDE,
@@ -13,7 +13,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 
-from .coordinator import PurpleAirConfigEntry
+from .coordinator import PurpleAirConfigEntry, coordinator_data
 
 CONF_TITLE = "title"
 CONF_ORGANIZATION_ID = "organization_id"
@@ -33,26 +33,26 @@ TO_REDACT = {
 }
 
 
+def _redact(data: dict[str, Any]) -> dict[str, Any]:
+    """Return the data with the TO_REDACT keys redacted."""
+    return ha_diagnostics.async_redact_data(data, TO_REDACT)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]  # homeassistant.components.diagnostics.async_redact_data takes a bare dict
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: PurpleAirConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     sensors_coordinator = entry.runtime_data.sensors
     organization_coordinator = entry.runtime_data.organization
-    # HA's DataUpdateCoordinator stubs type `.data` as the generic _DataT,
-    # but at runtime it is None until the first refresh succeeds - diagnostics
-    # can be requested before that.
+    sensors_data = coordinator_data(sensors_coordinator)
     sensors_data_dump: dict[str, Any] | None = (
-        sensors_coordinator.data.model_dump()
-        if sensors_coordinator.data is not None  # pyright: ignore[reportUnnecessaryComparison]
-        else None
+        sensors_data.model_dump() if sensors_data is not None else None
     )
+    organization_data = coordinator_data(organization_coordinator)
     organization_data_dump: dict[str, Any] | None = (
-        organization_coordinator.data.model_dump()
-        if organization_coordinator.data is not None  # pyright: ignore[reportUnnecessaryComparison]
-        else None
+        organization_data.model_dump() if organization_data is not None else None
     )
-    return async_redact_data(  # pyright: ignore[reportUnknownVariableType]  # Home Assistant annotates a bare dict
+    return _redact(
         {
             "entry": entry.as_dict(),
             "coordinator": {
@@ -75,6 +75,5 @@ async def async_get_config_entry_diagnostics(
             },
             "data": sensors_data_dump,
             "organization_data": organization_data_dump,
-        },
-        TO_REDACT,
+        }
     )

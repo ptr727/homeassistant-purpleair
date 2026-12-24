@@ -3,6 +3,7 @@
   "extraPaths": ["./custom_components"],
   "pythonPlatform": "Linux",
   "typeCheckingMode": "strict",
+  "reportUnnecessaryTypeIgnoreComment": "error",
   "reportUnnecessaryComparison": "error",
   "reportIncompatibleVariableOverride": "error"
 }

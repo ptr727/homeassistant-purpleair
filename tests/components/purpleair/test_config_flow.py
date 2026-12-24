@@ -14,7 +14,6 @@ from aiopurpleair.errors import (
 from aiopurpleair.models.keys import GetKeysResponse
 from aiopurpleair.models.organizations import GetOrganizationResponse
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
 
 from custom_components.purpleair.const import (
     CONF_ADD_MAP_LOCATION,
@@ -73,7 +72,7 @@ from .const import (
     TEST_SENSOR_INDEX1,
     TEST_SENSOR_READ_KEY,
 )
-from .helpers import async_configure
+from .helpers import MockConfigEntry, async_configure
 
 
 async def test_user_init(

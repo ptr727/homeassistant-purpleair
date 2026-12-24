@@ -196,7 +196,7 @@ Implementation details:
 - Uses the sensor's **internal** housing humidity as input, matching how the EPA regression was fit - no ambient correction is applied to humidity here.
 - Calibrated for outdoor sensors; enabling it on an indoor sensor is not meaningful.
 
-The code lives in `_pm25_epa_correction` in [`sensor.py`][sensor]. The implementation has unit tests that verify each region's formula and the continuity of every boundary.
+The code lives in `pm25_epa_correction` in [`sensor.py`][sensor]. The implementation has unit tests that verify each region's formula and the continuity of every boundary.
 
 ### US AQI from 24-Hour PM2.5 (`PM2.5 Air Quality Index`)
 
@@ -206,7 +206,7 @@ A disabled-by-default sensor that reports the US EPA Air Quality Index for PM2.5
 - Uses the breakpoint table from [AirNow - Air Quality Index (AQI) Basics][airnow-aqi-link], updated to the **2024 NAAQS revision** (Good/Moderate threshold lowered from 12.0 -> 9.0 µg/m³, higher bands tightened).
 - Concentrations are truncated to 0.1 µg/m³ before lookup (40 CFR § 58 App. G), AQI within each band is linearly interpolated, and values above 500.4 µg/m³ cap at AQI 500.
 
-The breakpoint table and lookup live in `_pm25_aqi` in [`sensor.py`][sensor], and unit tests cover every band edge.
+The breakpoint table and lookup live in `pm25_aqi` in [`sensor.py`][sensor], and unit tests cover every band edge.
 
 ### Availability Signals
 
