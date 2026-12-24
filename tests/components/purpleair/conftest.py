@@ -10,11 +10,6 @@ from aiopurpleair.models.keys import GetKeysResponse
 from aiopurpleair.models.organizations import GetOrganizationResponse
 from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, load_fixture
-from pytest_homeassistant_custom_component.syrupy import (
-    HomeAssistantSnapshotExtension,
-    HomeAssistantSnapshotSerializer,
-)
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.purpleair.const import (
@@ -31,6 +26,12 @@ from homeassistant.const import CONF_API_KEY, CONF_SHOW_ON_MAP, EntityStateAttri
 from homeassistant.core import HomeAssistant
 
 from .const import TEST_API_KEY, TEST_SENSOR_INDEX1
+from .helpers import (
+    HomeAssistantSnapshotExtension,
+    HomeAssistantSnapshotSerializer,
+    MockConfigEntry,
+    load_fixture,
+)
 
 # HA 2026.7 replaced several plain-string mapping keys with StrEnum members:
 # entity-registry `capabilities` keys became SensorEntityCapabilityAttribute and
@@ -108,19 +109,23 @@ def api_fixture(
     sensors you asked for, and within each sensor only the fields you
     requested. Without the field filter, gated entries like ``voc`` would
     appear populated in tests where production would have skipped the
-    field - masking regressions in ``_compute_requested_fields``.
+    field - masking regressions in ``compute_requested_fields``.
     """
     # Map wire field name (alias) -> SensorModel attribute name.
     wire_to_attr = {
         (info.alias or name): name for name, info in SensorModel.model_fields.items()
     }
 
-    async def _filtered_get_sensors(*args, **kwargs):
-        requested_fields = set(args[0] if args else kwargs.get("fields", ()))
-        indices = kwargs.get("sensor_indices")
+    async def _filtered_get_sensors(
+        fields: list[str],
+        *,
+        sensor_indices: list[int] | None = None,
+        **_kwargs: object,
+    ) -> GetSensorsResponse:
+        requested_fields = set(fields)
         filtered: dict[int, SensorModel] = {}
         for idx, sensor in get_sensors_response.data.items():
-            if indices and idx not in indices:
+            if sensor_indices and idx not in sensor_indices:
                 continue
             # Strip every attribute whose wire name wasn't in `fields`.
             # Preserve `sensor_index` (always present in the wire row).
