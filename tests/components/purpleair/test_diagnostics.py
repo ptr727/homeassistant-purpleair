@@ -1,27 +1,24 @@
 """Test PurpleAir diagnostics."""
 
-from pytest_homeassistant_custom_component.components.diagnostics import (
-    get_diagnostics_for_config_entry,
-)
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 from syrupy.assertion import SnapshotAssertion
 from syrupy.filters import props
 
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import HomeAssistant
+
+from .helpers import HassClient, MockConfigEntry, get_diagnostics
 
 
 async def test_diagnostics(
     hass: HomeAssistant,
-    hass_client: ClientSessionGenerator,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    hass_client: HassClient,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     snapshot: SnapshotAssertion,
 ) -> None:
     """Diagnostics dump redacts the API key and captures coordinator state."""
-    diagnostics = await get_diagnostics_for_config_entry(
-        hass, hass_client, config_entry
-    )
+    diagnostics = await get_diagnostics(hass, hass_client, config_entry)
     # Volatile keys (timestamps, random ids) are excluded from the snapshot.
     assert diagnostics == snapshot(
         exclude=props(
@@ -36,15 +33,13 @@ async def test_diagnostics(
 
 async def test_diagnostics_before_refresh(
     hass: HomeAssistant,
-    hass_client: ClientSessionGenerator,
-    config_entry,
-    setup_config_entry,
+    hass_client: HassClient,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
     snapshot: SnapshotAssertion,
 ) -> None:
     """Diagnostics must not crash when the coordinator has no subentries yet."""
-    diagnostics = await get_diagnostics_for_config_entry(
-        hass, hass_client, config_entry
-    )
+    diagnostics = await get_diagnostics(hass, hass_client, config_entry)
     # `JsonObjectType` values are `JsonValueType` (a union including ints,
     # bools, lists, etc.), so each nested subscript needs a concrete narrow
     # before the next one type-checks.

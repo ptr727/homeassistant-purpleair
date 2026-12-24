@@ -35,7 +35,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_SENSOR_INDEX, DOMAIN
-from .coordinator import PurpleAirConfigEntry, PurpleAirOrganizationCoordinator
+from .coordinator import (
+    PurpleAirConfigEntry,
+    PurpleAirOrganizationCoordinator,
+    coordinator_data,
+)
 from .entity import MANUFACTURER, PurpleAirEntity
 
 # PARALLEL_UPDATES = 0 is the Home Assistant convention for coordinator-backed
@@ -66,7 +70,7 @@ CHANNEL_FLAGS_OPTIONS: Final[list[str]] = [
 ]
 
 
-def _pm25_epa_correction(sensor: SensorModel) -> float | None:
+def pm25_epa_correction(sensor: SensorModel) -> float | None:
     """Return the EPA-corrected PM2.5 for this sensor, or None if inputs are missing.
 
     Implements the piecewise correction published by the US EPA for PurpleAir
@@ -139,7 +143,7 @@ _AQI_BREAKPOINTS: Final[tuple[tuple[float, float, int, int], ...]] = (
 )
 
 
-def _pm25_aqi(sensor: SensorModel) -> int | None:
+def pm25_aqi(sensor: SensorModel) -> int | None:
     """Return the US EPA AQI for this sensor's 24-hour PM2.5 average.
 
     Uses the piecewise-linear interpolation defined in 40 CFR § 58 Appendix
@@ -183,14 +187,14 @@ _CHANNEL_FLAG_TO_OPTION: Final[dict[ChannelFlag, str]] = {
 }
 
 
-def _channel_state_value(sensor: SensorModel) -> str | None:
+def channel_state_value(sensor: SensorModel) -> str | None:
     """Map a channel_state enum to its translation key."""
     if sensor.channel_state is None:
         return None
     return _CHANNEL_STATE_TO_OPTION.get(sensor.channel_state)
 
 
-def _channel_flags_value(sensor: SensorModel) -> str | None:
+def channel_flags_value(sensor: SensorModel) -> str | None:
     """Map a channel_flags enum to its translation key."""
     if sensor.channel_flags is None:
         return None
@@ -219,7 +223,7 @@ class PurpleAirSensorEntityDescription(SensorEntityDescription):
       ``hardware=None``: a transient miss self-heals on next setup; failing
       open would orphan an unusable entity on truly no-hardware devices that
       users would have to clean up manually.
-    - ``coordinator._compute_requested_fields`` only checks whether the gate
+    - ``coordinator.compute_requested_fields`` only checks whether the gate
       is set (hardware isn't known yet on first refresh) and excludes the
       description's ``api_fields`` from the first-refresh fallback. The
       registry walk on subsequent refreshes adds the field only if the
@@ -384,7 +388,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         api_fields=("pm2.5_alt",),
     ),
     # Derived: US EPA-corrected PM2.5 mass concentration. See the docstring of
-    # _pm25_epa_correction above for the formula and citation.
+    # pm25_epa_correction above for the formula and citation.
     PurpleAirSensorEntityDescription(
         key="pm2.5_epa_mass_concentration",
         translation_key="pm2_5_epa_mass_concentration",
@@ -392,7 +396,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         device_class=SensorDeviceClass.PM25,
         native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=_pm25_epa_correction,
+        value_fn=pm25_epa_correction,
         # The EPA correction requires both the raw ATM PM2.5 and the raw
         # relative humidity. Declaring both as api_fields means that
         # enabling this sensor alone will pull both fields even if the
@@ -400,7 +404,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         api_fields=("pm2.5", "humidity"),
     ),
     # Derived: US EPA AQI from the 24-hour PM2.5 average. See the docstring
-    # of _pm25_aqi above for the formula, breakpoint source, and the 2024
+    # of pm25_aqi above for the formula, breakpoint source, and the 2024
     # NAAQS update.
     PurpleAirSensorEntityDescription(
         key="pm2.5_aqi",
@@ -408,7 +412,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         entity_registry_enabled_default=False,
         device_class=SensorDeviceClass.AQI,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=_pm25_aqi,
+        value_fn=pm25_aqi,
         api_fields=("pm2.5_24hour",),
     ),
     PurpleAirSensorEntityDescription(
@@ -494,7 +498,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         entity_registry_enabled_default=True,
         device_class=SensorDeviceClass.ENUM,
         options=CHANNEL_STATE_OPTIONS,
-        value_fn=_channel_state_value,
+        value_fn=channel_state_value,
     ),
     PurpleAirSensorEntityDescription(
         key="channel_flags",
@@ -503,7 +507,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         entity_registry_enabled_default=False,
         device_class=SensorDeviceClass.ENUM,
         options=CHANNEL_FLAGS_OPTIONS,
-        value_fn=_channel_flags_value,
+        value_fn=channel_flags_value,
     ),
     PurpleAirSensorEntityDescription(
         key="last_seen",
@@ -606,12 +610,12 @@ async def async_setup_entry(
 # `Entity`/`SensorEntity` - combining the two parents trips pyright's
 # variable-override invariance check despite both bases agreeing on the
 # return type.
-class PurpleAirSensorEntity(PurpleAirEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class PurpleAirSensorEntity(PurpleAirEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant Entity.available is a cached_property
     """Define a representation of a PurpleAir sensor."""
 
     # Narrowing `entity_description` to the integration's dataclass subclass is
     # standard HA practice, but pyright treats class variables as invariant.
-    entity_description: PurpleAirSensorEntityDescription  # pyright: ignore[reportIncompatibleVariableOverride]
+    entity_description: PurpleAirSensorEntityDescription
 
     def __init__(
         self,
@@ -623,14 +627,14 @@ class PurpleAirSensorEntity(PurpleAirEntity, SensorEntity):  # pyright: ignore[r
         super().__init__(entry, sensor_index)
 
         self._attr_unique_id = f"{sensor_index}-{description.key}"
-        self.entity_description = description  # pyright: ignore[reportIncompatibleVariableOverride]
+        self.entity_description = description  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant SensorEntity.entity_description is invariant
 
     @property
-    def native_value(  # pyright: ignore[reportIncompatibleVariableOverride]
+    def native_value(  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant SensorEntity.native_value is a cached_property
         self,
     ) -> float | str | datetime | None:
         """Return the sensor value."""
-        sensor = self._maybe_sensor_data()
+        sensor = self.maybe_sensor_data()
         if sensor is None:
             return None
         return self.entity_description.value_fn(sensor)
@@ -638,13 +642,13 @@ class PurpleAirSensorEntity(PurpleAirEntity, SensorEntity):  # pyright: ignore[r
 
 # Same `available` parent-class mismatch as `PurpleAirSensorEntity` - see the
 # block comment there.
-class PurpleAirOrganizationSensorEntity(  # pyright: ignore[reportIncompatibleVariableOverride]
+class PurpleAirOrganizationSensorEntity(  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant Entity.available is a cached_property
     CoordinatorEntity[PurpleAirOrganizationCoordinator], SensorEntity
 ):
     """Define an account-level PurpleAir sensor (remaining points / consumption rate)."""
 
     _attr_has_entity_name = True
-    entity_description: PurpleAirOrganizationSensorEntityDescription  # pyright: ignore[reportIncompatibleVariableOverride]
+    entity_description: PurpleAirOrganizationSensorEntityDescription
 
     def __init__(
         self,
@@ -653,7 +657,7 @@ class PurpleAirOrganizationSensorEntity(  # pyright: ignore[reportIncompatibleVa
     ) -> None:
         """Initialize."""
         super().__init__(entry.runtime_data.organization)
-        self.entity_description = description  # pyright: ignore[reportIncompatibleVariableOverride]
+        self.entity_description = description  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant SensorEntity.entity_description is invariant
         self._attr_unique_id = f"{entry.entry_id}-organization-{description.key}"
         # The organization endpoint is account-scoped (per API key), not
         # per-physical-sensor, so this virtual service device sits at the
@@ -678,12 +682,11 @@ class PurpleAirOrganizationSensorEntity(  # pyright: ignore[reportIncompatibleVa
         )
 
     @property
-    def native_value(  # pyright: ignore[reportIncompatibleVariableOverride]
+    def native_value(  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant SensorEntity.native_value is a cached_property
         self,
     ) -> int | str | None:
         """Return the value of the entity."""
-        # See `_maybe_sensor_data` in entity.py for the HA `coordinator.data`
-        # typing wart this guards against.
-        if self.coordinator.data is None:  # pyright: ignore[reportUnnecessaryComparison]
+        data = coordinator_data(self.coordinator)
+        if data is None:
             return None
-        return self.entity_description.value_fn(self.coordinator.data)
+        return self.entity_description.value_fn(data)

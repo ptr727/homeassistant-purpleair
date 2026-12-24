@@ -1,27 +1,17 @@
 """PurpleAir sensor tests."""
 
-# pyright: reportTypedDictNotRequiredAccess=false
-#
-# HA's `FlowResult` makes `context` (and most other keys) non-required, but
-# reauth flows always populate it; matches the same per-file suppression
-# `test_config_flow.py` uses for the high-volume flow-result assertion sites.
-
 from datetime import datetime, timedelta
 import logging
 from math import nan
-from types import MappingProxyType, SimpleNamespace
-from typing import Any, cast
-from unittest.mock import AsyncMock, patch
+from types import MappingProxyType
+from typing import Any
+from unittest.mock import AsyncMock, Mock, patch
 
 from aiopurpleair.const import ChannelFlag, ChannelState
 from aiopurpleair.errors import InvalidApiKeyError, PurpleAirError
-from aiopurpleair.models.sensors import SensorModel
+from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
+from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-    snapshot_platform,
-)
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.purpleair.const import (
@@ -39,10 +29,10 @@ from custom_components.purpleair.sensor import (
     SENSOR_DESCRIPTIONS,
     PurpleAirOrganizationSensorEntity,
     PurpleAirSensorEntity,
-    _channel_flags_value,
-    _channel_state_value,
-    _pm25_aqi,
-    _pm25_epa_correction,
+    channel_flags_value,
+    channel_state_value,
+    pm25_aqi,
+    pm25_epa_correction,
 )
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigSubentry
 from homeassistant.const import (
@@ -65,13 +55,21 @@ from .const import (
     TEST_SENSOR_INDEX2,
     TEST_SENSOR_INDEX_NO_LOCATION,
 )
+from .helpers import (
+    MockConfigEntry,
+    approx,
+    async_fire_time_changed,
+    clear_data,
+    runtime_data,
+    snapshot_platform,
+)
 
 
 async def test_sensor_snapshot(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     entity_registry: er.EntityRegistry,
     snapshot: SnapshotAssertion,
 ) -> None:
@@ -92,7 +90,10 @@ async def test_sensor_snapshot(
 
 
 async def test_sensor_temperature_value(
-    hass: HomeAssistant, config_entry, config_subentry, setup_config_entry
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """Spot-check a single value passes through the value_fn and unit conversion."""
     state = hass.states.get("sensor.test_sensor_temperature")
@@ -103,9 +104,9 @@ async def test_sensor_temperature_value(
 
 async def test_sensor_unique_ids(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     entity_registry: er.EntityRegistry,
 ) -> None:
     """Unique IDs follow the {sensor_index}-{key} contract."""
@@ -116,9 +117,9 @@ async def test_sensor_unique_ids(
 
 async def test_sensor_device_info(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     device_registry: dr.DeviceRegistry,
 ) -> None:
     """Device info is populated from the API response."""
@@ -143,9 +144,9 @@ async def test_sensor_device_info(
 )
 async def test_sensor_device_info_without_sensor_data(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     device_registry: dr.DeviceRegistry,
 ) -> None:
     """A sensor missing from the first response still registers its device."""
@@ -159,18 +160,24 @@ async def test_sensor_device_info_without_sensor_data(
 
 
 async def test_show_on_map_enabled_adds_location_attrs(
-    hass: HomeAssistant, config_entry, config_subentry, setup_config_entry
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """With show_on_map on and valid coords, latitude/longitude are exposed."""
     state = hass.states.get("sensor.test_sensor_temperature")
     assert state is not None
-    assert state.attributes[ATTR_LATITUDE] == pytest.approx(51.5285582)
-    assert state.attributes[ATTR_LONGITUDE] == pytest.approx(-0.2416796)
+    assert state.attributes[ATTR_LATITUDE] == approx(51.5285582)
+    assert state.attributes[ATTR_LONGITUDE] == approx(-0.2416796)
 
 
 @pytest.mark.parametrize("config_entry_options", [{CONF_SHOW_ON_MAP: False}])
 async def test_show_on_map_disabled_omits_location_attrs(
-    hass: HomeAssistant, config_entry, config_subentry, setup_config_entry
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """When show_on_map is off, location attributes are absent."""
     state = hass.states.get("sensor.test_sensor_temperature")
@@ -185,9 +192,9 @@ async def test_show_on_map_disabled_omits_location_attrs(
 )
 async def test_sensor_without_location_omits_attrs_even_when_show_on_map(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """A sensor with null lat/lon never exposes location attributes."""
     state = hass.states.get("sensor.test_sensor_3_temperature")
@@ -198,9 +205,9 @@ async def test_sensor_without_location_omits_attrs_even_when_show_on_map(
 
 async def test_voc_entity_created_for_voc_hardware(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     entity_registry: er.EntityRegistry,
 ) -> None:
     """BME68X hardware -> VOC entity is created and value flows through.
@@ -226,9 +233,9 @@ async def test_voc_entity_created_for_voc_hardware(
 )
 async def test_voc_entity_skipped_for_no_voc_hardware(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     entity_registry: er.EntityRegistry,
 ) -> None:
     """BME280 hardware -> VOC entity is not created.
@@ -267,12 +274,12 @@ async def test_voc_entity_skipped_for_no_voc_hardware(
 )
 async def test_voc_entity_preserved_on_upgrade_for_no_voc_hardware(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    api: Mock,
     entity_registry: er.EntityRegistry,
-    mock_aiopurpleair,
-    pre_seed_disabled_by,
+    mock_aiopurpleair: Mock,
+    pre_seed_disabled_by: er.RegistryEntryDisabler | None,
 ) -> None:
     """Pre-seeded VOC entries on no-VOC hardware survive upgrade in any disabled_by state.
 
@@ -306,10 +313,10 @@ async def test_voc_entity_preserved_on_upgrade_for_no_voc_hardware(
 
 async def test_voc_entity_gating_per_subentry_in_mixed_hardware_entry(
     hass: HomeAssistant,
-    config_entry,
-    api,
+    config_entry: MockConfigEntry,
+    api: Mock,
     entity_registry: er.EntityRegistry,
-    mock_aiopurpleair,
+    mock_aiopurpleair: Mock,
 ) -> None:
     """Mixed-hardware entry: per-subentry VOC gate uses each sensor's own hardware.
 
@@ -354,11 +361,11 @@ async def test_voc_entity_gating_per_subentry_in_mixed_hardware_entry(
 )
 async def test_voc_entity_can_be_enabled_after_upgrade_on_no_voc_hardware(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    api: Mock,
     entity_registry: er.EntityRegistry,
-    mock_aiopurpleair,
+    mock_aiopurpleair: Mock,
 ) -> None:
     """Re-enabling a pre-seeded INTEGRATION-disabled VOC entry surfaces a live entity.
 
@@ -390,12 +397,12 @@ async def test_voc_entity_can_be_enabled_after_upgrade_on_no_voc_hardware(
 
 async def test_voc_entity_skipped_when_hardware_unknown(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    api,
-    get_sensors_response,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
     entity_registry: er.EntityRegistry,
-    mock_aiopurpleair,
+    mock_aiopurpleair: Mock,
 ) -> None:
     """``hardware=None`` -> gate fails closed, VOC entity not created.
 
@@ -415,16 +422,20 @@ async def test_voc_entity_skipped_when_hardware_unknown(
         }
     )
 
-    async def _stub(*_args, **kwargs):
-        indices = kwargs.get("sensor_indices")
-        if not indices:
+    async def _stub(
+        _fields: list[str],
+        *,
+        sensor_indices: list[int] | None = None,
+        **_kwargs: object,
+    ) -> GetSensorsResponse:
+        if not sensor_indices:
             return no_hw_response
         return no_hw_response.model_copy(
             update={
                 "data": {
                     idx: sensor
                     for idx, sensor in no_hw_response.data.items()
-                    if idx in indices
+                    if idx in sensor_indices
                 }
             }
         )
@@ -441,15 +452,12 @@ async def test_voc_entity_skipped_when_hardware_unknown(
 
 
 def _stub_sensor(**fields: Any) -> SensorModel:
-    """Build a duck-typed SensorModel for unit-testing pure helpers.
+    """Build an unvalidated SensorModel for unit-testing pure helpers.
 
-    The helpers under test (`_pm25_epa_correction`, `_pm25_aqi`,
-    `_channel_state_value`, `_channel_flags_value`) only read a handful of
-    attributes off `SensorModel`; constructing a full Pydantic instance per
-    parametrize case is overkill. Cast a SimpleNamespace through `SensorModel`
-    so pyright's basic checker accepts the duck-typing.
+    The helpers under test read only a few attributes, so a full validated
+    instance per parametrize case is not needed.
     """
-    return cast(SensorModel, SimpleNamespace(**fields))
+    return SensorModel.model_construct(**fields)
 
 
 @pytest.mark.parametrize(
@@ -471,7 +479,7 @@ def _stub_sensor(**fields: Any) -> SensorModel:
 def test_pm25_epa_correction_formula(pm: float, rh: float, expected: float) -> None:
     """Verify the EPA formula at each piecewise branch's interior."""
     sensor = _stub_sensor(pm2_5=pm, humidity=rh)
-    assert _pm25_epa_correction(sensor) == pytest.approx(expected, rel=1e-6)
+    assert pm25_epa_correction(sensor) == approx(expected, rel=1e-6)
 
 
 def test_pm25_epa_correction_transition_is_continuous() -> None:
@@ -481,30 +489,30 @@ def test_pm25_epa_correction_transition_is_continuous() -> None:
     50–210 forms must agree; likewise at 210 and 260.
     """
     # PM just below 30 vs at 30 should be very close.
-    lower = _pm25_epa_correction(_stub_sensor(pm2_5=29.9999, humidity=50))
-    upper = _pm25_epa_correction(_stub_sensor(pm2_5=30.0, humidity=50))
-    assert lower == pytest.approx(upper, rel=1e-3)
+    lower = pm25_epa_correction(_stub_sensor(pm2_5=29.9999, humidity=50))
+    upper = pm25_epa_correction(_stub_sensor(pm2_5=30.0, humidity=50))
+    assert lower == approx(upper, rel=1e-3)
 
     # PM at 50 from the blended form must match the 50–210 form at 50.
-    lower = _pm25_epa_correction(_stub_sensor(pm2_5=49.9999, humidity=50))
-    upper = _pm25_epa_correction(_stub_sensor(pm2_5=50.0, humidity=50))
-    assert lower == pytest.approx(upper, rel=1e-3)
+    lower = pm25_epa_correction(_stub_sensor(pm2_5=49.9999, humidity=50))
+    upper = pm25_epa_correction(_stub_sensor(pm2_5=50.0, humidity=50))
+    assert lower == approx(upper, rel=1e-3)
 
     # PM at 210 from the 50–210 form must match the blended form at 210.
-    lower = _pm25_epa_correction(_stub_sensor(pm2_5=209.9999, humidity=50))
-    upper = _pm25_epa_correction(_stub_sensor(pm2_5=210.0, humidity=50))
-    assert lower == pytest.approx(upper, rel=1e-3)
+    lower = pm25_epa_correction(_stub_sensor(pm2_5=209.9999, humidity=50))
+    upper = pm25_epa_correction(_stub_sensor(pm2_5=210.0, humidity=50))
+    assert lower == approx(upper, rel=1e-3)
 
     # PM at 260 from the blended form must match the ≥260 form.
-    lower = _pm25_epa_correction(_stub_sensor(pm2_5=259.9999, humidity=50))
-    upper = _pm25_epa_correction(_stub_sensor(pm2_5=260.0, humidity=50))
-    assert lower == pytest.approx(upper, rel=1e-3)
+    lower = pm25_epa_correction(_stub_sensor(pm2_5=259.9999, humidity=50))
+    upper = pm25_epa_correction(_stub_sensor(pm2_5=260.0, humidity=50))
+    assert lower == approx(upper, rel=1e-3)
 
 
 def test_pm25_epa_correction_missing_inputs() -> None:
     """Either pm2_5 or humidity being None yields None."""
-    assert _pm25_epa_correction(_stub_sensor(pm2_5=None, humidity=50)) is None
-    assert _pm25_epa_correction(_stub_sensor(pm2_5=10, humidity=None)) is None
+    assert pm25_epa_correction(_stub_sensor(pm2_5=None, humidity=50)) is None
+    assert pm25_epa_correction(_stub_sensor(pm2_5=10, humidity=None)) is None
 
 
 @pytest.mark.parametrize(
@@ -529,7 +537,7 @@ def test_pm25_epa_correction_missing_inputs() -> None:
 )
 def test_pm25_aqi_breakpoints(pm: float | None, expected: int | None) -> None:
     """Verify the AQI formula at every breakpoint edge."""
-    assert _pm25_aqi(_stub_sensor(pm2_5_24hour=pm)) == expected
+    assert pm25_aqi(_stub_sensor(pm2_5_24hour=pm)) == expected
 
 
 def test_pm25_aqi_truncates_to_tenth() -> None:
@@ -538,28 +546,28 @@ def test_pm25_aqi_truncates_to_tenth() -> None:
     9.05 is not meaningful per 40 CFR; it should behave as 9.0, i.e. AQI 50
     (top of the Good band), not 51 (which would imply it's in Moderate).
     """
-    assert _pm25_aqi(_stub_sensor(pm2_5_24hour=9.05)) == 50
+    assert pm25_aqi(_stub_sensor(pm2_5_24hour=9.05)) == 50
 
 
 def test_pm25_aqi_nan_returns_none() -> None:
     """NaN PM2.5 values are treated as invalid and return None."""
-    assert _pm25_aqi(_stub_sensor(pm2_5_24hour=nan)) is None
+    assert pm25_aqi(_stub_sensor(pm2_5_24hour=nan)) is None
 
 
 def test_channel_state_value_helper() -> None:
     """Every ChannelState enum member maps to its translation key."""
     expected_by_member = dict(zip(ChannelState, CHANNEL_STATE_OPTIONS, strict=True))
     for member, expected in expected_by_member.items():
-        assert _channel_state_value(_stub_sensor(channel_state=member)) == expected
-    assert _channel_state_value(_stub_sensor(channel_state=None)) is None
+        assert channel_state_value(_stub_sensor(channel_state=member)) == expected
+    assert channel_state_value(_stub_sensor(channel_state=None)) is None
 
 
 def test_channel_flags_value_helper() -> None:
     """Every ChannelFlag enum member maps to its translation key."""
     expected_by_member = dict(zip(ChannelFlag, CHANNEL_FLAGS_OPTIONS, strict=True))
     for member, expected in expected_by_member.items():
-        assert _channel_flags_value(_stub_sensor(channel_flags=member)) == expected
-    assert _channel_flags_value(_stub_sensor(channel_flags=None)) is None
+        assert channel_flags_value(_stub_sensor(channel_flags=member)) == expected
+    assert channel_flags_value(_stub_sensor(channel_flags=None)) is None
 
 
 @pytest.mark.parametrize(
@@ -572,20 +580,20 @@ def test_channel_flags_value_helper() -> None:
 )
 async def test_availability_guards(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    get_sensors_response,
-    freezer,
-    caplog,
-    mutate_field,
-    log_needle,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    mutate_field: str,
+    log_needle: str,
 ) -> None:
     """Low confidence, no-PM channel_state, or stale last_seen -> unavailable.
 
     Setting up with good data first means each case triggers a healthy->
-    unhealthy transition, which exercises the _unhealthy_reason branches.
+    unhealthy transition, which exercises the unhealthy_reason branches.
     """
     # Good initial state.
     assert hass.states.get("sensor.test_sensor_temperature") is not None
@@ -638,13 +646,13 @@ async def test_availability_guards(
 )
 async def test_low_confidence_does_not_gate_single_channel_sensors(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    get_sensors_response,
-    freezer,
-    single_channel_state,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+    single_channel_state: ChannelState,
 ) -> None:
     """Single-channel sensors keep working despite low confidence.
 
@@ -684,12 +692,12 @@ async def test_low_confidence_does_not_gate_single_channel_sensors(
 
 async def test_last_seen_renders_as_tz_aware_timestamp(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    get_sensors_response,
-    freezer,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
 ) -> None:
     """`Last seen` entity must render as a tz-aware ISO timestamp, not unavailable.
 
@@ -759,13 +767,13 @@ async def test_last_seen_renders_as_tz_aware_timestamp(
 
 async def test_sensor_unavailable_when_missing_from_response(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    get_sensors_response,
-    freezer,
-    caplog,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Entities become unavailable when the sensor disappears from the API.
 
@@ -831,9 +839,9 @@ async def test_sensor_unavailable_when_missing_from_response(
 
 async def test_entity_helpers_when_coordinator_data_missing(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """Base entity helpers must short-circuit cleanly when data is None."""
     description = next(
@@ -841,21 +849,21 @@ async def test_entity_helpers_when_coordinator_data_missing(
     )
     entity = PurpleAirSensorEntity(config_entry, TEST_SENSOR_INDEX1, description)
 
-    config_entry.runtime_data.sensors.data = None
+    clear_data(runtime_data(config_entry).sensors)
     assert entity.native_value is None
     assert entity.extra_state_attributes == {}
-    assert entity._maybe_sensor_data() is None
-    assert entity._is_sensor_healthy() is False
-    assert entity._unhealthy_reason() == "not present in API response"
-    entity._refresh_device_info()
+    assert entity.maybe_sensor_data() is None
+    assert entity.is_sensor_healthy() is False
+    assert entity.unhealthy_reason() == "not present in API response"
+    entity.refresh_device_info()
 
 
 async def test_stale_guard_reference_none_keeps_sensor_healthy(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    get_sensors_response,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    get_sensors_response: GetSensorsResponse,
 ) -> None:
     """Staleness checks skip when data_timestamp_utc is missing."""
     description = next(
@@ -866,7 +874,7 @@ async def test_stale_guard_reference_none_keeps_sensor_healthy(
     stale_like_sensor = get_sensors_response.data[TEST_SENSOR_INDEX1].model_copy(
         update={"last_seen_utc": datetime(2000, 1, 1)}
     )
-    config_entry.runtime_data.sensors.data = get_sensors_response.model_copy(
+    runtime_data(config_entry).sensors.data = get_sensors_response.model_copy(
         update={
             "data": {
                 **get_sensors_response.data,
@@ -876,15 +884,15 @@ async def test_stale_guard_reference_none_keeps_sensor_healthy(
         }
     )
 
-    assert entity._is_sensor_healthy() is True
-    assert entity._unhealthy_reason() == "unknown"
+    assert entity.is_sensor_healthy() is True
+    assert entity.unhealthy_reason() == "unknown"
 
 
 async def test_organization_native_value_none_without_data(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """Organization sensor entities return None when coordinator has no data."""
     description = next(
@@ -894,7 +902,7 @@ async def test_organization_native_value_none_without_data(
     )
     entity = PurpleAirOrganizationSensorEntity(config_entry, description)
 
-    config_entry.runtime_data.organization.data = None
+    clear_data(runtime_data(config_entry).organization)
     assert entity.native_value is None
 
 
@@ -910,9 +918,9 @@ def test_organization_sensor_default_enablement() -> None:
 async def test_organization_entities_disambiguate_across_entries(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
     entity_registry: er.EntityRegistry,
     device_registry: dr.DeviceRegistry,
 ) -> None:
@@ -1001,11 +1009,11 @@ async def test_organization_entities_disambiguate_across_entries(
 )
 async def test_setup_fails_on_coordinator_error(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    mock_aiopurpleair,
-    api,
-    get_sensors_mock,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    get_sensors_mock: AsyncMock,
 ) -> None:
     """Entry goes to SETUP_RETRY on coordinator UpdateFailed."""
     with patch.object(api.sensors, "async_get_sensors", get_sensors_mock):
@@ -1017,10 +1025,10 @@ async def test_setup_fails_on_coordinator_error(
 
 async def test_setup_triggers_reauth_on_invalid_key(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """An InvalidApiKeyError raises ConfigEntryAuthFailed and starts a reauth flow."""
     with patch.object(
@@ -1035,6 +1043,6 @@ async def test_setup_triggers_reauth_on_invalid_key(
         flow
         for flow in hass.config_entries.flow.async_progress()
         if flow[CONF_HANDLER] == DOMAIN
-        and flow[CONF_CONTEXT].get(CONF_SOURCE) == SOURCE_REAUTH
+        and flow.get(CONF_CONTEXT, {}).get(CONF_SOURCE) == SOURCE_REAUTH
     ]
     assert len(flows) == 1

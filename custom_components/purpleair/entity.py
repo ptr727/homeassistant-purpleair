@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 from aiopurpleair.const import ChannelState
-from aiopurpleair.models.sensors import SensorModel
+from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE, CONF_SHOW_ON_MAP
 from homeassistant.core import callback
@@ -15,7 +15,11 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, LOGGER
-from .coordinator import PurpleAirConfigEntry, PurpleAirDataUpdateCoordinator
+from .coordinator import (
+    PurpleAirConfigEntry,
+    PurpleAirDataUpdateCoordinator,
+    coordinator_data,
+)
 
 MANUFACTURER: Final[str] = "PurpleAir, Inc."
 
@@ -31,6 +35,11 @@ MANUFACTURER: Final[str] = "PurpleAir, Inc."
 # - channel_state NO_PM means no PM sensor was detected at all.
 STALE_THRESHOLD: Final[timedelta] = timedelta(minutes=10)
 MIN_CONFIDENCE: Final[int] = 50
+
+
+def _data_timestamp(data: GetSensorsResponse) -> datetime | None:
+    """Return the response time, which an unvalidated model_copy can set to None."""
+    return data.data_timestamp_utc
 
 
 class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
@@ -50,12 +59,12 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
         self._entry = entry
         self._unavailable_logged = False
 
-        self._refresh_device_info()
+        self.refresh_device_info()
 
     @callback
-    def _refresh_device_info(self) -> None:
+    def refresh_device_info(self) -> None:
         """Pull hw/sw/name off the latest sensor data if available."""
-        sensor = self._maybe_sensor_data()
+        sensor = self.maybe_sensor_data()
         if sensor is None and self._attr_device_info is not None:
             return
         # Built as a plain DeviceInfo and assigned whole, since the base
@@ -82,37 +91,37 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
         versa) when a coordinator-level failure coincides with healthy
         stale-cached sensor data.
         """
-        currently_available = super().available and self._is_sensor_healthy()
+        currently_available = super().available and self.is_sensor_healthy()
         if not currently_available:
             if not self._unavailable_logged:
                 LOGGER.info(
                     "Sensor %s is unavailable: %s",
                     self._sensor_index,
-                    self._unhealthy_reason(),
+                    self.unhealthy_reason(),
                 )
                 self._unavailable_logged = True
         else:
             if self._unavailable_logged:
                 LOGGER.info("Sensor %s is back online", self._sensor_index)
                 self._unavailable_logged = False
-            self._refresh_device_info()
+            self.refresh_device_info()
         super()._handle_coordinator_update()
 
     @property
     def available(self) -> bool:
         """Return if the entity has data available."""
-        return super().available and self._is_sensor_healthy()
+        return super().available and self.is_sensor_healthy()
 
     # HA's `Entity.extra_state_attributes` is a `@cached_property`; overriding
     # with a regular `@property` is the standard pattern when the value depends
     # on coordinator state (caching would freeze it across refreshes), but
     # pyright can't see that the override is intentional.
     @property
-    def extra_state_attributes(  # pyright: ignore[reportIncompatibleVariableOverride]
+    def extra_state_attributes(  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant Entity.extra_state_attributes is a cached_property
         self,
     ) -> Mapping[str, Any]:
         """Return entity specific state attributes."""
-        sensor = self._maybe_sensor_data()
+        sensor = self.maybe_sensor_data()
         if sensor is None:
             return {}
         if sensor.latitude is None or sensor.longitude is None:
@@ -125,19 +134,17 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             ATTR_LONGITUDE: sensor.longitude,
         }
 
-    def _maybe_sensor_data(self) -> SensorModel | None:
+    def maybe_sensor_data(self) -> SensorModel | None:
         """Return this entity's SensorModel, or None if it is not in the response."""
-        # HA's DataUpdateCoordinator stubs type `.data` as the generic _DataT,
-        # but at runtime it is None until the first refresh succeeds.
-        data = self.coordinator.data
-        if data is None:  # pyright: ignore[reportUnnecessaryComparison]
+        data = coordinator_data(self.coordinator)
+        if data is None:
             return None
         return data.data.get(self._sensor_index)
 
-    def _is_sensor_healthy(self) -> bool:
+    def is_sensor_healthy(self) -> bool:
         """Check every availability rule: returns False if any fails."""
-        data = self.coordinator.data
-        if data is None:  # pyright: ignore[reportUnnecessaryComparison]
+        data = coordinator_data(self.coordinator)
+        if data is None:
             return False
         sensor = data.data.get(self._sensor_index)
         if sensor is None:
@@ -150,30 +157,22 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             return False
         if sensor.channel_state is ChannelState.NO_PM:
             return False
-        # `data_timestamp_utc` is typed as a non-Optional `datetime`, but
-        # callers can poke a None in via Pydantic's `model_copy(update=...)`,
-        # which doesn't re-validate; preserve the defensive guard.
-        reference = data.data_timestamp_utc
+        reference = _data_timestamp(data)
         if (
             sensor.last_seen_utc is not None
-            and reference is not None  # pyright: ignore[reportUnnecessaryComparison]
+            and reference is not None
             and (reference - sensor.last_seen_utc) > STALE_THRESHOLD
         ):
             return False
         return True
 
-    def _unhealthy_reason(self) -> str:
+    def unhealthy_reason(self) -> str:
         """One-line description of why the sensor is unhealthy (for logs)."""
-        data = self.coordinator.data
+        data = coordinator_data(self.coordinator)
         # `coordinator.data is None` only on a never-refreshed coordinator;
         # collapse it into the same message as a missing sensor index so the
         # log line stays stable across that edge case.
-        sensor = (
-            data.data.get(self._sensor_index)
-            if data is not None  # pyright: ignore[reportUnnecessaryComparison]
-            else None
-        )
-        if sensor is None:
+        if data is None or (sensor := data.data.get(self._sensor_index)) is None:
             return "not present in API response"
         if (
             sensor.channel_state is ChannelState.PM_A_PM_B
@@ -183,12 +182,10 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             return f"confidence {sensor.confidence} below {MIN_CONFIDENCE}"
         if sensor.channel_state is ChannelState.NO_PM:
             return "no PM channel detected (channel_state=NO_PM)"
-        # See `_is_sensor_healthy` for the defensive `data_timestamp_utc`
-        # guard rationale.
-        reference = data.data_timestamp_utc
+        reference = _data_timestamp(data)
         if (
             sensor.last_seen_utc is not None
-            and reference is not None  # pyright: ignore[reportUnnecessaryComparison]
+            and reference is not None
             and (reference - sensor.last_seen_utc) > STALE_THRESHOLD
         ):
             return f"last_seen {sensor.last_seen_utc} older than {STALE_THRESHOLD}"
