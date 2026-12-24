@@ -1,14 +1,8 @@
 """Tests for the PurpleAir data update coordinator."""
 
-# pyright: reportTypedDictNotRequiredAccess=false
-#
-# HA's `FlowResult` makes `context` (and most other keys) non-required, but
-# reauth flows always populate it; matches the same per-file suppression
-# `test_config_flow.py` uses for the high-volume flow-result assertion sites.
-
 from datetime import timedelta
 from types import MappingProxyType
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from aiopurpleair.errors import (
     InvalidApiKeyError,
@@ -17,9 +11,10 @@ from aiopurpleair.errors import (
     PurpleAirError,
 )
 from aiopurpleair.models.organizations import GetOrganizationResponse
+from aiopurpleair.models.sensors import GetSensorsResponse
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant_custom_component.common import (  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
     MockConfigEntry,
     async_fire_time_changed,
 )
@@ -54,9 +49,9 @@ from .const import (
 async def test_coordinator_calls_api_with_configured_indices(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """The coordinator must forward sensor_indices and read_keys to aiopurpleair."""
     api.sensors.async_get_sensors.assert_awaited()
@@ -69,9 +64,9 @@ async def test_coordinator_calls_api_with_configured_indices(
 async def test_coordinator_handles_mixed_public_and_private_sensors(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """Mixed public (no read_key) + private (read_key) sensors in one entry.
 
@@ -111,9 +106,9 @@ async def test_coordinator_handles_mixed_public_and_private_sensors(
 async def test_coordinator_requests_only_enabled_entity_fields(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """Disabled entities must not contribute fields to the API request.
 
@@ -141,9 +136,9 @@ async def test_coordinator_requests_only_enabled_entity_fields(
 async def test_coordinator_first_refresh_includes_static_fields(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """First refresh must fetch STATIC_DEVICE_FIELDS so DeviceInfo is populated."""
     # The first call has static fields.
@@ -162,10 +157,10 @@ async def test_coordinator_first_refresh_includes_static_fields(
 async def test_coordinator_adds_hardware_gated_field_after_entity_enabled(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    entity_registry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    entity_registry: er.EntityRegistry,
 ) -> None:
     """Hardware-gated field appears in the request once its entity is enabled.
 
@@ -191,9 +186,9 @@ async def test_coordinator_adds_hardware_gated_field_after_entity_enabled(
 async def test_coordinator_first_refresh_skips_hardware_gated_fields(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """First refresh must not request api_fields of hardware-gated descriptions.
 
@@ -209,9 +204,9 @@ async def test_coordinator_first_refresh_skips_hardware_gated_fields(
 async def test_coordinator_subsequent_refresh_skips_static_fields(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """After first refresh, static fields are not requested again within 24 h."""
@@ -238,9 +233,9 @@ async def test_coordinator_subsequent_refresh_skips_static_fields(
 async def test_coordinator_refetches_static_after_24h(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """After 24 h, the next refresh must re-include static fields."""
@@ -257,10 +252,10 @@ async def test_coordinator_refetches_static_after_24h(
 async def test_coordinator_merges_cached_static_values(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    get_sensors_response,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Sensors in follow-up responses must report cached static values."""
@@ -299,10 +294,10 @@ async def test_coordinator_merges_cached_static_values(
 async def test_coordinator_refreshes_when_entity_enabled(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    entity_registry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    entity_registry: er.EntityRegistry,
 ) -> None:
     """Enabling a previously-disabled entity must trigger a refresh with its field."""
     api.sensors.async_get_sensors.reset_mock()
@@ -325,9 +320,9 @@ async def test_coordinator_refreshes_when_entity_enabled(
 async def test_derived_sensors_dont_cost_points_while_disabled(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """EPA and AQI sensors' fields are absent from the default request.
 
@@ -347,10 +342,10 @@ async def test_derived_sensors_dont_cost_points_while_disabled(
 async def test_aqi_enables_its_field(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    entity_registry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    entity_registry: er.EntityRegistry,
 ) -> None:
     """Enabling only the AQI sensor pulls in pm2.5_24hour on the next refresh."""
     api.sensors.async_get_sensors.reset_mock()
@@ -370,10 +365,10 @@ async def test_aqi_enables_its_field(
 async def test_epa_sensor_pulls_both_fields_when_baselines_disabled(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
-    entity_registry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    entity_registry: er.EntityRegistry,
 ) -> None:
     """Enabling only the EPA sensor pulls in pm2.5 and humidity.
 
@@ -418,7 +413,10 @@ async def test_epa_sensor_pulls_both_fields_when_baselines_disabled(
 
 
 async def test_coordinator_empty_subentries_skips_api(
-    hass: HomeAssistant, config_entry: MockConfigEntry, setup_config_entry, api
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """With no subentries, the coordinator returns an empty response without calling the API."""
     api.sensors.async_get_sensors.assert_not_called()
@@ -430,8 +428,8 @@ async def test_coordinator_empty_subentries_skips_api(
 async def test_coordinator_map_url(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """async_get_map_url delegates to the underlying API object."""
     coordinator = config_entry.runtime_data.sensors
@@ -441,9 +439,9 @@ async def test_coordinator_map_url(
 async def test_coordinator_refresh_invalid_api_key_triggers_reauth(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """A scheduled refresh that 401s must open a reauth flow."""
@@ -460,7 +458,7 @@ async def test_coordinator_refresh_invalid_api_key_triggers_reauth(
         flow
         for flow in hass.config_entries.flow.async_progress()
         if flow[CONF_HANDLER] == DOMAIN
-        and flow[CONF_CONTEXT].get(CONF_SOURCE) == SOURCE_REAUTH
+        and flow.get(CONF_CONTEXT, {}).get(CONF_SOURCE) == SOURCE_REAUTH
     ]
     assert len(flows) == 1
 
@@ -476,9 +474,9 @@ async def test_coordinator_refresh_invalid_api_key_triggers_reauth(
 async def test_coordinator_refresh_update_failures_are_reported(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     freezer: FrozenDateTimeFactory,
     side_effect: Exception,
 ) -> None:
@@ -500,9 +498,9 @@ async def test_coordinator_refresh_update_failures_are_reported(
 async def test_static_refresh_when_new_subentry_is_cache_miss(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """New subentry triggers a static-fields refresh on its next update.
 
@@ -543,9 +541,9 @@ async def test_static_refresh_when_new_subentry_is_cache_miss(
 async def test_first_refresh_after_subentry_add_includes_default_fields(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """A subentry with no per-sensor entities yet must still get its default fields.
 
@@ -584,9 +582,9 @@ async def test_first_refresh_after_subentry_add_includes_default_fields(
 async def test_field_selection_skips_unknown_per_sensor_keys(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     entity_registry: er.EntityRegistry,
 ) -> None:
     """Stale per-sensor entities with unrecognized description keys are skipped.
@@ -623,9 +621,9 @@ async def test_field_selection_skips_unknown_per_sensor_keys(
 async def test_registry_event_for_foreign_entity_does_not_refresh(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     entity_registry: er.EntityRegistry,
 ) -> None:
     """Entity-registry updates for entities owned by another integration are ignored.
@@ -659,8 +657,8 @@ async def test_registry_event_for_foreign_entity_does_not_refresh(
 async def test_coordinator_release_registry_listener_idempotent(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """Releasing an already-released registry listener is a no-op."""
     coordinator = config_entry.runtime_data.sensors
@@ -676,9 +674,9 @@ async def test_coordinator_release_registry_listener_idempotent(
 async def test_coordinator_static_cache_skips_all_none_static_response(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    get_sensors_response,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    get_sensors_response: GetSensorsResponse,
 ) -> None:
     """A response with no static fields should not add cache entries."""
     coordinator = config_entry.runtime_data.sensors
@@ -706,9 +704,9 @@ async def test_coordinator_static_cache_skips_all_none_static_response(
 async def test_coordinator_merge_static_cache_no_cache_returns_original(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    get_sensors_response,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    get_sensors_response: GetSensorsResponse,
 ) -> None:
     """Without cached static data, merge returns the same response object."""
     coordinator = config_entry.runtime_data.sensors
@@ -735,9 +733,9 @@ def _organization_response(remaining: int, rate: int) -> GetOrganizationResponse
 async def test_organization_low_points_creates_repair_issue(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """Remaining < rate*7 must raise the low_api_points repair issue."""
@@ -769,9 +767,9 @@ async def test_organization_low_points_creates_repair_issue(
 async def test_organization_low_points_negative_remaining_clamps_days_left(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """days_left must never be negative when the account balance goes below zero."""
@@ -791,9 +789,9 @@ async def test_organization_low_points_negative_remaining_clamps_days_left(
 async def test_organization_recovery_clears_repair_issue(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """A subsequent refresh that's back above the floor must clear the issue."""
@@ -817,9 +815,9 @@ async def test_organization_recovery_clears_repair_issue(
 async def test_organization_payment_required_creates_out_of_points_issue(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """A PaymentRequiredError on the org refresh raises the out-of-points ERROR.
@@ -847,9 +845,9 @@ async def test_organization_payment_required_creates_out_of_points_issue(
 async def test_organization_invalid_api_key_raises_auth_failed(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """Invalid API key on organization endpoint maps to auth failure."""
     coordinator = config_entry.runtime_data.organization
@@ -862,9 +860,9 @@ async def test_organization_invalid_api_key_raises_auth_failed(
 async def test_organization_generic_error_raises_update_failed(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
 ) -> None:
     """Generic PurpleAir organization errors map to UpdateFailed."""
     coordinator = config_entry.runtime_data.organization
@@ -877,15 +875,15 @@ async def test_organization_generic_error_raises_update_failed(
 async def test_sensors_payment_required_creates_out_of_points_issue(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
+    config_subentry: ConfigSubentry,
     # freezer must precede setup_config_entry: the org coordinator has a
     # default-enabled listener (remaining_points) and schedules a 24 h refresh
     # during setup. Without an already-active freezer, loop.time() (= patched
     # monotonic) jumps forward when freezegun activates, marking the org task
     # overdue so it fires on the first sensors tick and clears our issue.
     freezer: FrozenDateTimeFactory,
-    setup_config_entry,
-    api,
+    setup_config_entry: None,
+    api: Mock,
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """A PaymentRequiredError on the sensors refresh also surfaces out-of-points.
@@ -914,12 +912,12 @@ async def test_sensors_payment_required_creates_out_of_points_issue(
 async def test_sensors_recovery_clears_out_of_points_issue(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
+    config_subentry: ConfigSubentry,
     # See test_sensors_payment_required_creates_out_of_points_issue for why
     # freezer must precede setup_config_entry.
     freezer: FrozenDateTimeFactory,
-    setup_config_entry,
-    api,
+    setup_config_entry: None,
+    api: Mock,
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """A successful sensors refresh clears the out-of-points issue.
@@ -952,9 +950,9 @@ async def test_sensors_recovery_clears_out_of_points_issue(
 async def test_organization_recovery_clears_out_of_points_issue(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
-    config_subentry,
-    setup_config_entry,
-    api,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """A successful org refresh always clears the out-of-points issue.

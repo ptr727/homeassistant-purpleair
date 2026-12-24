@@ -43,10 +43,10 @@ from homeassistant.const import (
 from homeassistant.core import callback
 from homeassistant.helpers import aiohttp_client, config_validation as cv
 from homeassistant.helpers.selector import (
-    LocationSelector,
+    LocationSelector,  # pyright: ignore[reportUnknownVariableType]  # Home Assistant registers selectors without a type argument
     LocationSelectorConfig,
     SelectOptionDict,
-    SelectSelector,
+    SelectSelector,  # pyright: ignore[reportUnknownVariableType]  # Home Assistant registers selectors without a type argument
     SelectSelectorConfig,
     SelectSelectorMode,
 )

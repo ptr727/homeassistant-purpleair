@@ -1,16 +1,7 @@
 """Define tests for the PurpleAir config flow."""
 
-# pyright: reportTypedDictNotRequiredAccess=false
-#
-# HA's `ConfigFlowResult` and `SubentryFlowResult` make almost every key
-# (`type`, `step_id`, `errors`, `reason`, `data`, `data_schema`, ...)
-# non-required, but every flow assertion in this file reads them back
-# unconditionally - pyright's check for non-required-key access would fire
-# on essentially every line. Scope the suppression to this file rather than
-# annotating each access individually.
-
 import asyncio
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from aiopurpleair.errors import (
     ApiDisabledError,
@@ -23,7 +14,7 @@ from aiopurpleair.errors import (
 from aiopurpleair.models.keys import GetKeysResponse
 from aiopurpleair.models.organizations import GetOrganizationResponse
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
 
 from custom_components.purpleair.const import (
     CONF_ADD_MAP_LOCATION,
@@ -49,7 +40,7 @@ from custom_components.purpleair.const import (
     DOMAIN,
     TITLE,
 )
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.const import (
     CONF_API_KEY,
     CONF_BASE,
@@ -82,32 +73,37 @@ from .const import (
     TEST_SENSOR_INDEX1,
     TEST_SENSOR_READ_KEY,
 )
+from .helpers import async_configure
 
 
-async def test_user_init(hass: HomeAssistant, mock_aiopurpleair, api) -> None:
+async def test_user_init(
+    hass: HomeAssistant, mock_aiopurpleair: Mock, api: Mock
+) -> None:
     """Test user initialization flow."""
     # User init
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_API_KEY
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_API_KEY
 
     # API key
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_DATA] == {
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_DATA) == {
         CONF_API_KEY: TEST_API_KEY,
     }
-    assert result[CONF_OPTIONS] == {
+    assert result.get(CONF_OPTIONS) == {
         CONF_SHOW_ON_MAP: False,
     }
     # Title comes from the PurpleAir organization name (mocked as "Test Org").
-    assert result[CONF_TITLE] == "Test Org"
+    assert result.get(CONF_TITLE) == "Test Org"
 
     entries = hass.config_entries.async_entries(DOMAIN)
     assert len(entries) == 1
@@ -117,21 +113,23 @@ async def test_user_init(hass: HomeAssistant, mock_aiopurpleair, api) -> None:
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_API_KEY
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_API_KEY
 
     # Different API key for second entry
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_NEW_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_DATA] == {
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_DATA) == {
         CONF_API_KEY: TEST_NEW_API_KEY,
     }
     # Org-name fixture returns "Test Org" for both keys; HA allows duplicate
     # entry titles, so a second key tied to the same account stays "Test Org".
-    assert result[CONF_TITLE] == "Test Org"
+    assert result.get(CONF_TITLE) == "Test Org"
 
     entries = hass.config_entries.async_entries(DOMAIN)
     assert len(entries) == 2
@@ -139,41 +137,45 @@ async def test_user_init(hass: HomeAssistant, mock_aiopurpleair, api) -> None:
 
 async def test_reconfigure(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test reconfigure."""
     # Reconfigure
     result = await config_entry.start_reconfigure_flow(hass)
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_RECONFIGURE
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_RECONFIGURE
 
     # Bad API key
     with patch.object(
         api.keys, "async_check_api_key", AsyncMock(side_effect=InvalidApiKeyError)
     ):
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_NEW_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_API_KEY: CONF_INVALID_API_KEY}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_API_KEY: CONF_INVALID_API_KEY}
 
     # API key
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_NEW_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
 
     assert config_entry.data[CONF_API_KEY] == TEST_NEW_API_KEY
     # The unique ID follows the key, so a later reauth with it matches.
@@ -188,31 +190,35 @@ async def test_reconfigure(
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ):
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_NEW_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_REAUTH_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_REAUTH_SUCCESSFUL
 
     # The old key is free again, so it can be added as a new entry.
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
 
 
 async def test_reconfigure_same_key(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Reconfigure accepts the entry's own current key and reloads once."""
     result = await config_entry.start_reconfigure_flow(hass)
@@ -220,12 +226,14 @@ async def test_reconfigure_same_key(
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
     assert config_entry.data[CONF_API_KEY] == TEST_API_KEY
     assert config_entry.unique_id == TEST_API_KEY
     mock_reload.assert_awaited_once_with(config_entry.entry_id)
@@ -233,10 +241,10 @@ async def test_reconfigure_same_key(
 
 async def test_reconfigure_repairs_stale_unique_id(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Reconfigure with the current key moves a stale unique ID onto it.
 
@@ -253,24 +261,26 @@ async def test_reconfigure_repairs_stale_unique_id(
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_NEW_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
     assert config_entry.unique_id == TEST_NEW_API_KEY
     mock_reload.assert_awaited_once_with(config_entry.entry_id)
 
 
 async def test_reconfigure_aborts_while_user_flow_in_progress(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
-    get_organization_response,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    get_organization_response: GetOrganizationResponse,
 ) -> None:
     """Reconfigure to a key a user flow is still adding aborts.
 
@@ -280,7 +290,7 @@ async def test_reconfigure_aborts_while_user_flow_in_progress(
     lookup_started = asyncio.Event()
     release_lookup = asyncio.Event()
 
-    async def held_org_lookup(*_args, **_kwargs):
+    async def held_org_lookup() -> GetOrganizationResponse:
         lookup_started.set()
         await release_lookup.wait()
         return get_organization_response
@@ -294,8 +304,10 @@ async def test_reconfigure_aborts_while_user_flow_in_progress(
             DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
         )
         user_flow = hass.async_create_task(
-            hass.config_entries.flow.async_configure(
-                result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+            async_configure(
+                hass.config_entries.flow,
+                result[CONF_FLOW_ID],
+                user_input={CONF_API_KEY: TEST_NEW_API_KEY},
             )
         )
         # Bounded so a user flow that misses the lookup fails rather than hangs.
@@ -303,17 +315,19 @@ async def test_reconfigure_aborts_while_user_flow_in_progress(
             await lookup_started.wait()
 
         result = await config_entry.start_reconfigure_flow(hass)
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_NEW_API_KEY},
         )
-        assert result[CONF_TYPE] is FlowResultType.ABORT
-        assert result[CONF_REASON] == "already_in_progress"
+        assert result.get(CONF_TYPE) is FlowResultType.ABORT
+        assert result.get(CONF_REASON) == "already_in_progress"
         assert config_entry.unique_id == TEST_API_KEY
 
         release_lookup.set()
         result = await user_flow
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
     assert config_entry.entry_id in {
         entry.entry_id for entry in hass.config_entries.async_entries(DOMAIN)
     }
@@ -330,11 +344,11 @@ async def test_reconfigure_aborts_while_user_flow_in_progress(
 )
 async def test_reconfigure_rejects_key_of_other_entry(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
     other_data_key: str,
     other_unique_id: str,
 ) -> None:
@@ -348,22 +362,24 @@ async def test_reconfigure_rejects_key_of_other_entry(
 
     result = await config_entry.start_reconfigure_flow(hass)
     await hass.async_block_till_done()
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_NEW_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_API_KEY: CONF_ALREADY_CONFIGURED}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_API_KEY: CONF_ALREADY_CONFIGURED}
     assert config_entry.data[CONF_API_KEY] == TEST_API_KEY
     assert config_entry.unique_id == TEST_API_KEY
 
 
 async def test_reconfigure_after_failed_setup_reloads(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Reconfigure reloads an entry whose setup failed before the listener."""
     with patch.object(
@@ -379,60 +395,66 @@ async def test_reconfigure_after_failed_setup_reloads(
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_NEW_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
     assert config_entry.data[CONF_API_KEY] == TEST_NEW_API_KEY
     mock_reload.assert_awaited_once_with(config_entry.entry_id)
 
 
 async def test_reauth(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Reauth must keep the same API key - the unique ID is derived from it."""
     result = await config_entry.start_reauth_flow(hass)
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_REAUTH_CONFIRM
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_REAUTH_CONFIRM
 
     # Bad API key - surfaces as a form error, not an abort.
     with patch.object(
         api.keys, "async_check_api_key", AsyncMock(side_effect=InvalidApiKeyError)
     ):
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_API_KEY: CONF_INVALID_API_KEY}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_API_KEY: CONF_INVALID_API_KEY}
 
     # Same key re-validated - reauth succeeds. The entry data is unchanged,
     # so the update listener does not fire and the flow reloads explicitly.
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_REAUTH_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_REAUTH_SUCCESSFUL
     assert config_entry.data[CONF_API_KEY] == TEST_API_KEY
     mock_reload.assert_awaited_once_with(config_entry.entry_id)
     assert "should use it for scheduling a reload" not in caplog.text
 
 
 async def test_user_init_falls_back_when_org_lookup_fails(
-    hass: HomeAssistant, mock_aiopurpleair, api
+    hass: HomeAssistant, mock_aiopurpleair: Mock, api: Mock
 ) -> None:
     """When the org lookup fails the entry title falls back to PurpleAir (n)."""
     api.organizations.async_get_organization = AsyncMock(
@@ -443,16 +465,18 @@ async def test_user_init_falls_back_when_org_lookup_fails(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_TITLE] == TITLE
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_TITLE) == TITLE
 
 
 async def test_user_init_falls_back_when_org_lookup_raises_unexpected(
-    hass: HomeAssistant, mock_aiopurpleair, api
+    hass: HomeAssistant, mock_aiopurpleair: Mock, api: Mock
 ) -> None:
     """A generic Exception in the org lookup falls back to the default title.
 
@@ -468,18 +492,20 @@ async def test_user_init_falls_back_when_org_lookup_raises_unexpected(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_TITLE] == TITLE
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_TITLE) == TITLE
 
 
 async def test_user_init_falls_back_when_org_name_missing(
     hass: HomeAssistant,
-    mock_aiopurpleair,
-    api,
+    mock_aiopurpleair: Mock,
+    api: Mock,
     get_organization_response: GetOrganizationResponse,
 ) -> None:
     """An empty `organization_name` falls back to the default title.
@@ -498,20 +524,22 @@ async def test_user_init_falls_back_when_org_name_missing(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_TITLE] == TITLE
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_TITLE) == TITLE
 
 
 async def test_user_init_numbered_fallback_when_org_lookup_fails_with_existing_entry(
     hass: HomeAssistant,
-    config_entry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Second-key add with an existing entry and failed org lookup -> "PurpleAir (1)".
 
@@ -528,12 +556,14 @@ async def test_user_init_numbered_fallback_when_org_lookup_fails_with_existing_e
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_NEW_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_TITLE] == f"{TITLE} (1)"
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_TITLE) == f"{TITLE} (1)"
 
 
 @pytest.mark.parametrize(
@@ -545,8 +575,8 @@ async def test_user_init_numbered_fallback_when_org_lookup_fails_with_existing_e
 )
 async def test_user_init_typed_check_key_errors(
     hass: HomeAssistant,
-    mock_aiopurpleair,
-    api,
+    mock_aiopurpleair: Mock,
+    api: Mock,
     exc: type[Exception],
     expected_error_key: str,
 ) -> None:
@@ -562,12 +592,14 @@ async def test_user_init_typed_check_key_errors(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_API_KEY: expected_error_key}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_API_KEY: expected_error_key}
 
 
 @pytest.mark.parametrize(
@@ -581,8 +613,8 @@ async def test_user_init_typed_check_key_errors(
 )
 async def test_user_init_rejects_bad_key_type(
     hass: HomeAssistant,
-    mock_aiopurpleair,
-    api,
+    mock_aiopurpleair: Mock,
+    api: Mock,
     key_type: str,
     expected_error_key: str,
 ) -> None:
@@ -600,37 +632,42 @@ async def test_user_init_rejects_bad_key_type(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
     if expected_error_key == CONF_UNKNOWN:
-        assert result[CONF_ERRORS] == {CONF_BASE: CONF_UNKNOWN}
+        assert result.get(CONF_ERRORS) == {CONF_BASE: CONF_UNKNOWN}
     else:
-        assert result[CONF_ERRORS] == {CONF_API_KEY: expected_error_key}
+        assert result.get(CONF_ERRORS) == {CONF_API_KEY: expected_error_key}
 
 
 async def test_subentry_invalid_read_key(
     hass: HomeAssistant,
-    config_entry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Wrong read_key must surface a targeted error on the read-key field."""
     result = await hass.config_entries.subentries.async_init(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
     )
     with patch.object(
         api.sensors,
         "async_get_sensors",
         AsyncMock(side_effect=InvalidDataReadKeyError("wrong read key")),
     ):
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={
                 CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
@@ -638,37 +675,39 @@ async def test_subentry_invalid_read_key(
             },
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_SENSOR_READ_KEY: CONF_INVALID_READ_KEY}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_SENSOR_READ_KEY: CONF_INVALID_READ_KEY}
 
 
 async def test_reauth_rejects_different_key(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """A reauth with a different API key must abort - identity would change."""
     result = await config_entry.start_reauth_flow(hass)
     await hass.async_block_till_done()
 
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_NEW_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_ALREADY_CONFIGURED
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_ALREADY_CONFIGURED
 
 
 async def test_duplicate_api_key(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Test duplicate API key flow."""
     # User init
@@ -676,16 +715,18 @@ async def test_duplicate_api_key(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_API_KEY
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_API_KEY
 
     # API key
-    result = await hass.config_entries.flow.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+    result = await async_configure(
+        hass.config_entries.flow,
+        result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_API_KEY: CONF_ALREADY_CONFIGURED}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_API_KEY: CONF_ALREADY_CONFIGURED}
 
     hass.config_entries.flow.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
@@ -706,10 +747,10 @@ async def test_duplicate_api_key(
 )
 async def test_user_init_errors(
     hass: HomeAssistant,
-    mock_aiopurpleair,
-    api,
-    check_api_key_mock,
-    check_api_key_errors,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    check_api_key_mock: AsyncMock,
+    check_api_key_errors: dict[str, str],
 ) -> None:
     """Test user initialization flow."""
     # User init
@@ -717,45 +758,53 @@ async def test_user_init_errors(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_API_KEY
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_API_KEY
 
     # API key
     with patch.object(api.keys, "async_check_api_key", check_api_key_mock):
-        result = await hass.config_entries.flow.async_configure(
-            result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_API_KEY}
+        result = await async_configure(
+            hass.config_entries.flow,
+            result[CONF_FLOW_ID],
+            user_input={CONF_API_KEY: TEST_API_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == check_api_key_errors
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == check_api_key_errors
 
     hass.config_entries.flow.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
 
 
 async def test_options_settings(
-    hass: HomeAssistant, config_entry, setup_config_entry
+    hass: HomeAssistant, config_entry: MockConfigEntry, setup_config_entry: None
 ) -> None:
     """Test options setting flow."""
     # Options init
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_SETTINGS
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_SETTINGS
 
     # Settings
-    result = await hass.config_entries.options.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_SHOW_ON_MAP: True}
+    result = await async_configure(
+        hass.config_entries.options,
+        result[CONF_FLOW_ID],
+        user_input={CONF_SHOW_ON_MAP: True},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_DATA] == {
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_DATA) == {
         CONF_SHOW_ON_MAP: True,
     }
 
 
 async def test_create_from_map(
-    hass: HomeAssistant, config_entry, setup_config_entry, mock_aiopurpleair, api
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Test creating subentry from map."""
     # User init
@@ -763,19 +812,22 @@ async def test_create_from_map(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.MENU
-    assert result[CONF_STEP_ID] == CONF_ADD_OPTIONS
+    assert result.get(CONF_TYPE) is FlowResultType.MENU
+    assert result.get(CONF_STEP_ID) == CONF_ADD_OPTIONS
 
     # Add by map
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_MAP_LOCATION}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_MAP_LOCATION},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_ADD_MAP_LOCATION
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_ADD_MAP_LOCATION
 
     # Map location
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_LOCATION: {
@@ -786,23 +838,28 @@ async def test_create_from_map(
         },
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_SELECT_SENSOR
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_SELECT_SENSOR
 
     # Select and create
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_SENSOR_INDEX: str(TEST_SENSOR_INDEX1),
         },
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_DATA] == {CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1}
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_DATA) == {CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1}
 
 
 async def test_create_from_index(
-    hass: HomeAssistant, config_entry, setup_config_entry, mock_aiopurpleair, api
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Test creating subentry from index and read key."""
     # User init
@@ -810,19 +867,22 @@ async def test_create_from_index(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.MENU
-    assert result[CONF_STEP_ID] == CONF_ADD_OPTIONS
+    assert result.get(CONF_TYPE) is FlowResultType.MENU
+    assert result.get(CONF_STEP_ID) == CONF_ADD_OPTIONS
 
     # Add by index
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_ADD_SENSOR_INDEX
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_ADD_SENSOR_INDEX
 
     # Enter index and create
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
@@ -830,8 +890,8 @@ async def test_create_from_index(
         },
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
-    assert result[CONF_DATA] == {
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_DATA) == {
         CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
         CONF_SENSOR_READ_KEY: TEST_SENSOR_READ_KEY,
     }
@@ -839,11 +899,11 @@ async def test_create_from_index(
 
 async def test_duplicate_sensor(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Test creating subentry from index and read key."""
     # User init
@@ -851,19 +911,22 @@ async def test_duplicate_sensor(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.MENU
-    assert result[CONF_STEP_ID] == CONF_ADD_OPTIONS
+    assert result.get(CONF_TYPE) is FlowResultType.MENU
+    assert result.get(CONF_STEP_ID) == CONF_ADD_OPTIONS
 
     # Add by index
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_ADD_SENSOR_INDEX
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_ADD_SENSOR_INDEX
 
     # Enter index and create
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
@@ -871,8 +934,8 @@ async def test_duplicate_sensor(
         },
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_SENSOR_INDEX: CONF_ALREADY_CONFIGURED}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_SENSOR_INDEX: CONF_ALREADY_CONFIGURED}
 
     hass.config_entries.subentries.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
@@ -880,11 +943,11 @@ async def test_duplicate_sensor(
 
 async def test_duplicate_sensor_across_entries(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """A sensor configured in one entry can't be re-added under a different API key.
 
@@ -897,11 +960,13 @@ async def test_duplicate_sensor_across_entries(
     second_result = await hass.config_entries.flow.async_init(
         DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}
     )
-    second_result = await hass.config_entries.flow.async_configure(
-        second_result[CONF_FLOW_ID], user_input={CONF_API_KEY: TEST_NEW_API_KEY}
+    second_result = await async_configure(
+        hass.config_entries.flow,
+        second_result[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_NEW_API_KEY},
     )
     await hass.async_block_till_done()
-    assert second_result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
+    assert second_result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
     second_entry = next(
         e
         for e in hass.config_entries.async_entries(DOMAIN)
@@ -913,11 +978,14 @@ async def test_duplicate_sensor_across_entries(
         (second_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
     )
     await hass.async_block_till_done()
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
@@ -925,8 +993,8 @@ async def test_duplicate_sensor_across_entries(
         },
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_SENSOR_INDEX: CONF_ALREADY_CONFIGURED}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_SENSOR_INDEX: CONF_ALREADY_CONFIGURED}
 
     hass.config_entries.subentries.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
@@ -945,12 +1013,12 @@ async def test_duplicate_sensor_across_entries(
 )
 async def test_create_from_map_errors(
     hass: HomeAssistant,
-    config_entry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
-    get_nearby_sensors_mock,
-    get_nearby_sensors_errors,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    get_nearby_sensors_mock: AsyncMock,
+    get_nearby_sensors_errors: dict[str, str],
 ) -> None:
     """Test creating subentry from map with errors."""
     # User init
@@ -958,20 +1026,23 @@ async def test_create_from_map_errors(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.MENU
-    assert result[CONF_STEP_ID] == CONF_ADD_OPTIONS
+    assert result.get(CONF_TYPE) is FlowResultType.MENU
+    assert result.get(CONF_STEP_ID) == CONF_ADD_OPTIONS
 
     # Add by map
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_MAP_LOCATION}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_MAP_LOCATION},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_ADD_MAP_LOCATION
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_ADD_MAP_LOCATION
 
     # Map location
     with patch.object(api.sensors, "async_get_nearby_sensors", get_nearby_sensors_mock):
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={
                 CONF_LOCATION: {
@@ -982,8 +1053,8 @@ async def test_create_from_map_errors(
             },
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == get_nearby_sensors_errors
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == get_nearby_sensors_errors
 
     hass.config_entries.subentries.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
@@ -1002,12 +1073,12 @@ async def test_create_from_map_errors(
 )
 async def test_create_from_map_select_errors(
     hass: HomeAssistant,
-    config_entry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
-    get_sensors_mock,
-    get_sensors_errors,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    get_sensors_mock: AsyncMock,
+    get_sensors_errors: dict[str, str],
 ) -> None:
     """Test creating subentry from map with select errors."""
     # User init
@@ -1015,19 +1086,22 @@ async def test_create_from_map_select_errors(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.MENU
-    assert result[CONF_STEP_ID] == CONF_ADD_OPTIONS
+    assert result.get(CONF_TYPE) is FlowResultType.MENU
+    assert result.get(CONF_STEP_ID) == CONF_ADD_OPTIONS
 
     # Add by map
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_MAP_LOCATION}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_MAP_LOCATION},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_ADD_MAP_LOCATION
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_ADD_MAP_LOCATION
 
     # Map location
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_LOCATION: {
@@ -1038,20 +1112,21 @@ async def test_create_from_map_select_errors(
         },
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_SELECT_SENSOR
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_SELECT_SENSOR
 
     # Select and create
     with patch.object(api.sensors, "async_get_sensors", get_sensors_mock):
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={
                 CONF_SENSOR_INDEX: str(TEST_SENSOR_INDEX1),
             },
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == get_sensors_errors
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == get_sensors_errors
 
     hass.config_entries.subentries.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
@@ -1059,20 +1134,23 @@ async def test_create_from_map_select_errors(
 
 async def test_add_second_subentry(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Adding a second sensor to an existing entry works."""
     result = await hass.config_entries.subentries.async_init(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
     )
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_SENSOR_INDEX: 567890,
@@ -1081,25 +1159,28 @@ async def test_add_second_subentry(
     )
     await hass.async_block_till_done()
 
-    assert result[CONF_TYPE] is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
     assert len(config_entry.subentries) == 2
 
 
 async def test_read_key_is_forwarded_to_coordinator(
     hass: HomeAssistant,
-    config_entry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """A sensor added with a read_key must cause the coordinator to send it."""
     result = await hass.config_entries.subentries.async_init(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
     )
-    await hass.config_entries.subentries.async_configure(
+    await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={
             CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
@@ -1130,12 +1211,12 @@ async def test_read_key_is_forwarded_to_coordinator(
 )
 async def test_create_from_index_errors(
     hass: HomeAssistant,
-    config_entry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
-    get_sensors_mock,
-    get_sensors_errors,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    get_sensors_mock: AsyncMock,
+    get_sensors_errors: dict[str, str],
 ) -> None:
     """Test creating subentry from index and read key with errors."""
     # User init
@@ -1143,20 +1224,23 @@ async def test_create_from_index_errors(
         (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.MENU
-    assert result[CONF_STEP_ID] == CONF_ADD_OPTIONS
+    assert result.get(CONF_TYPE) is FlowResultType.MENU
+    assert result.get(CONF_STEP_ID) == CONF_ADD_OPTIONS
 
     # Add by index
-    result = await hass.config_entries.subentries.async_configure(
-        result[CONF_FLOW_ID], user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX}
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_ADD_SENSOR_INDEX
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_ADD_SENSOR_INDEX
 
     # Enter index and create
     with patch.object(api.sensors, "async_get_sensors", get_sensors_mock):
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={
                 CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
@@ -1164,8 +1248,8 @@ async def test_create_from_index_errors(
             },
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == get_sensors_errors
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == get_sensors_errors
 
     hass.config_entries.subentries.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
@@ -1173,11 +1257,11 @@ async def test_create_from_index_errors(
 
 async def test_reconfigure_subentry_add_read_key(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Test reconfiguring a migrated subentry to add a Read Key.
 
@@ -1192,19 +1276,20 @@ async def test_reconfigure_subentry_add_read_key(
         hass, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_RECONFIGURE
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_RECONFIGURE
 
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={CONF_SENSOR_READ_KEY: TEST_SENSOR_READ_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
 
     # Sensor index unchanged; new Read Key persisted; unique_id stable.
     updated = config_entry.subentries[config_subentry.subentry_id]
@@ -1217,10 +1302,10 @@ async def test_reconfigure_subentry_add_read_key(
 
 async def test_reconfigure_subentry_after_failed_setup_reloads(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Subentry reconfigure reloads a parent whose setup failed."""
     with patch.object(
@@ -1234,17 +1319,18 @@ async def test_reconfigure_subentry_after_failed_setup_reloads(
         hass, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={CONF_SENSOR_READ_KEY: TEST_SENSOR_READ_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
     mock_reload.assert_awaited_once_with(config_entry.entry_id)
 
 
@@ -1259,11 +1345,11 @@ async def test_reconfigure_subentry_after_failed_setup_reloads(
 )
 async def test_reconfigure_subentry_unchanged_reloads(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Resubmitting an unchanged subentry still reloads the parent once."""
     result = await config_entry.start_subentry_reconfigure_flow(
@@ -1274,13 +1360,14 @@ async def test_reconfigure_subentry_unchanged_reloads(
     with patch.object(
         hass.config_entries, "async_reload", AsyncMock(return_value=True)
     ) as mock_reload:
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={CONF_SENSOR_READ_KEY: TEST_SENSOR_READ_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
 
     assert config_entry.subentries[config_subentry.subentry_id].data == {
         CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
@@ -1300,11 +1387,11 @@ async def test_reconfigure_subentry_unchanged_reloads(
 )
 async def test_reconfigure_subentry_clear_read_key(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Test that submitting an empty Read Key clears it from subentry data."""
     assert config_subentry.data[CONF_SENSOR_READ_KEY] == TEST_SENSOR_READ_KEY
@@ -1313,17 +1400,18 @@ async def test_reconfigure_subentry_clear_read_key(
         hass, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_RECONFIGURE
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_RECONFIGURE
 
     # Empty string clears the Read Key (the user wipes the prefilled field).
-    result = await hass.config_entries.subentries.async_configure(
+    result = await async_configure(
+        hass.config_entries.subentries,
         result[CONF_FLOW_ID],
         user_input={CONF_SENSOR_READ_KEY: ""},
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.ABORT
-    assert result[CONF_REASON] == CONF_RECONFIGURE_SUCCESSFUL
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
 
     updated = config_entry.subentries[config_subentry.subentry_id]
     assert CONF_SENSOR_READ_KEY not in updated.data
@@ -1331,32 +1419,33 @@ async def test_reconfigure_subentry_clear_read_key(
 
 async def test_reconfigure_subentry_invalid_read_key(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
 ) -> None:
     """Test that an invalid Read Key surfaces as a per-field error."""
     result = await config_entry.start_subentry_reconfigure_flow(
         hass, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_RECONFIGURE
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_RECONFIGURE
 
     with patch.object(
         api.sensors,
         "async_get_sensors",
         AsyncMock(side_effect=InvalidDataReadKeyError),
     ):
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={CONF_SENSOR_READ_KEY: "wrong-key"},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == {CONF_SENSOR_READ_KEY: CONF_INVALID_READ_KEY}
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_SENSOR_READ_KEY: CONF_INVALID_READ_KEY}
 
     hass.config_entries.subentries.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()
@@ -1373,30 +1462,31 @@ async def test_reconfigure_subentry_invalid_read_key(
 )
 async def test_reconfigure_subentry_api_errors(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
-    mock_aiopurpleair,
-    api,
-    get_sensors_mock,
-    get_sensors_errors,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    get_sensors_mock: AsyncMock,
+    get_sensors_errors: dict[str, str],
 ) -> None:
     """Test that API-side validation errors surface on the reconfigure form."""
     result = await config_entry.start_subentry_reconfigure_flow(
         hass, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_STEP_ID] == CONF_RECONFIGURE
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_STEP_ID) == CONF_RECONFIGURE
 
     with patch.object(api.sensors, "async_get_sensors", get_sensors_mock):
-        result = await hass.config_entries.subentries.async_configure(
+        result = await async_configure(
+            hass.config_entries.subentries,
             result[CONF_FLOW_ID],
             user_input={CONF_SENSOR_READ_KEY: TEST_SENSOR_READ_KEY},
         )
         await hass.async_block_till_done()
-    assert result[CONF_TYPE] is FlowResultType.FORM
-    assert result[CONF_ERRORS] == get_sensors_errors
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == get_sensors_errors
 
     hass.config_entries.subentries.async_abort(result[CONF_FLOW_ID])
     await hass.async_block_till_done()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import async_redact_data  # pyright: ignore[reportUnknownVariableType]  # Home Assistant annotates a bare dict
 from homeassistant.const import (
     CONF_API_KEY,
     CONF_LATITUDE,
@@ -52,7 +52,7 @@ async def async_get_config_entry_diagnostics(
         if organization_coordinator.data is not None  # pyright: ignore[reportUnnecessaryComparison]
         else None
     )
-    return async_redact_data(
+    return async_redact_data(  # pyright: ignore[reportUnknownVariableType]  # Home Assistant annotates a bare dict
         {
             "entry": entry.as_dict(),
             "coordinator": {

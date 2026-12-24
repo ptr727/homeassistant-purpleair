@@ -5,7 +5,7 @@ from types import MappingProxyType
 
 import attr
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant_custom_component.common import (  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
     MockConfigEntry,
     mock_device_registry,
 )
@@ -46,7 +46,10 @@ from .const import (
 
 
 async def test_load_unload(
-    hass: HomeAssistant, config_entry, config_subentry, setup_config_entry
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """Load and unload the integration."""
     assert config_entry.state is ConfigEntryState.LOADED
@@ -57,7 +60,10 @@ async def test_load_unload(
 
 
 async def test_options_update_reloads_entry(
-    hass: HomeAssistant, config_entry, config_subentry, setup_config_entry
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
 ) -> None:
     """Changing options fires the update listener and reloads the entry."""
     assert config_entry.state is ConfigEntryState.LOADED
@@ -73,9 +79,9 @@ async def test_options_update_reloads_entry(
 
 async def test_remove_config_entry_device_blocks_active_sensor(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     device_registry: dr.DeviceRegistry,
 ) -> None:
     """Devices for sensors still configured cannot be removed."""
@@ -88,9 +94,9 @@ async def test_remove_config_entry_device_blocks_active_sensor(
 
 async def test_remove_config_entry_device_allows_stale_sensor(
     hass: HomeAssistant,
-    config_entry,
-    config_subentry,
-    setup_config_entry,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
     device_registry: dr.DeviceRegistry,
 ) -> None:
     """A device whose sensor index is no longer configured can be removed."""
@@ -1488,7 +1494,12 @@ async def test_async_migrate_integration_skips_future_parent_alignment(
     assert future_parent.options[CONF_SHOW_ON_MAP] is False
 
 
-def _add_entity(hass, entry, unique_id, disabled_by):
+def _add_entity(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    unique_id: str,
+    disabled_by: er.RegistryEntryDisabler | None,
+):
     return er.async_get(hass).async_get_or_create(
         "sensor",
         DOMAIN,

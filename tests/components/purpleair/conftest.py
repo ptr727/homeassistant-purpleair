@@ -10,8 +10,8 @@ from aiopurpleair.models.keys import GetKeysResponse
 from aiopurpleair.models.organizations import GetOrganizationResponse
 from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, load_fixture
-from pytest_homeassistant_custom_component.syrupy import (
+from pytest_homeassistant_custom_component.common import MockConfigEntry, load_fixture  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
+from pytest_homeassistant_custom_component.syrupy import (  # pyright: ignore[reportMissingTypeStubs]  # The test plugin ships no type stubs
     HomeAssistantSnapshotExtension,
     HomeAssistantSnapshotSerializer,
 )
@@ -115,12 +115,16 @@ def api_fixture(
         (info.alias or name): name for name, info in SensorModel.model_fields.items()
     }
 
-    async def _filtered_get_sensors(*args, **kwargs):
-        requested_fields = set(args[0] if args else kwargs.get("fields", ()))
-        indices = kwargs.get("sensor_indices")
+    async def _filtered_get_sensors(
+        fields: list[str],
+        *,
+        sensor_indices: list[int] | None = None,
+        **_kwargs: object,
+    ) -> GetSensorsResponse:
+        requested_fields = set(fields)
         filtered: dict[int, SensorModel] = {}
         for idx, sensor in get_sensors_response.data.items():
-            if indices and idx not in indices:
+            if sensor_indices and idx not in sensor_indices:
                 continue
             # Strip every attribute whose wire name wasn't in `fields`.
             # Preserve `sensor_index` (always present in the wire row).

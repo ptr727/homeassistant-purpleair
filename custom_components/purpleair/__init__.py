@@ -37,7 +37,7 @@ PLATFORMS: list[Platform] = [Platform.SENSOR]
 # YAML configuration. The helper below tells hassfest + HA's config_validation
 # machinery that presence of `purpleair:` in configuration.yaml is not allowed
 # (required for the CONFIG_SCHEMA hassfest check since we implement async_setup).
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]  # Home Assistant returns a bare dict schema
 
 ISSUE_LEGACY_MIGRATION_NO_SENSORS = "legacy_migration_no_sensors"
 
