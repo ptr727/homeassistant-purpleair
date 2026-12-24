@@ -36,9 +36,7 @@ platform = "linux"
 #   subclasses don't override it either.
 # - C0301 — ruff already enforces line length with the project's chosen
 #   threshold; pylint's parallel check is redundant noise.
-# - W0212, W0621 — `protected-access` on `coordinator._static_cache` etc. is
-#   the standard way to test internal cache state, and `redefined-outer-name`
-#   is pytest's fixture mechanism by design.
+# - W0212, W0621: tests reach Home Assistant's protected update hook, and redefined-outer-name is how pytest fixtures work.
 [tool.pylint."MESSAGES CONTROL"]
 disable = [
     "broad-exception-caught",

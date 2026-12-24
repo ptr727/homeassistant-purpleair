@@ -109,7 +109,7 @@ def api_fixture(
     sensors you asked for, and within each sensor only the fields you
     requested. Without the field filter, gated entries like ``voc`` would
     appear populated in tests where production would have skipped the
-    field - masking regressions in ``_compute_requested_fields``.
+    field - masking regressions in ``compute_requested_fields``.
     """
     # Map wire field name (alias) -> SensorModel attribute name.
     wire_to_attr = {

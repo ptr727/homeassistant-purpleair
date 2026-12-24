@@ -21,9 +21,11 @@ from pytest_homeassistant_custom_component.syrupy import (  # pyright: ignore[re
     HomeAssistantSnapshotSerializer,
 )
 
+from custom_components.purpleair.coordinator import PurpleAirRuntimeData
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowContext, FlowManager, FlowResult
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util.json import JsonObjectType
 
 __all__ = [
@@ -34,9 +36,12 @@ __all__ = [
     "approx",
     "async_configure",
     "async_fire_time_changed",
+    "async_update_data",
+    "clear_data",
     "get_diagnostics",
     "load_fixture",
     "mock_device_registry",
+    "runtime_data",
     "snapshot_platform",
 ]
 
@@ -63,6 +68,23 @@ async def get_diagnostics(
 ) -> JsonObjectType:
     """Return the diagnostics of a config entry."""
     return await get_diagnostics_for_config_entry(hass, hass_client, config_entry)
+
+
+def runtime_data(entry: MockConfigEntry) -> PurpleAirRuntimeData:
+    """Return the entry's runtime data with its real type, not MockConfigEntry's Any."""
+    return entry.runtime_data
+
+
+async def async_update_data[_DataT](
+    coordinator: DataUpdateCoordinator[_DataT],
+) -> _DataT:
+    """Run one update, letting its exception reach the test."""
+    return await coordinator._async_update_data()  # noqa: SLF001  # pyright: ignore[reportPrivateUsage]  # homeassistant DataUpdateCoordinator._async_update_data is the protected update hook
+
+
+def clear_data[_DataT](coordinator: DataUpdateCoordinator[_DataT]) -> None:
+    """Return the coordinator to its state before the first refresh."""
+    coordinator.data = None  # pyright: ignore[reportAttributeAccessIssue]  # homeassistant DataUpdateCoordinator.data is typed as never None
 
 
 def approx(expected: float | None, *, rel: float | None = None) -> object:

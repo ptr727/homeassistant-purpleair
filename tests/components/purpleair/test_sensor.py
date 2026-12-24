@@ -55,7 +55,14 @@ from .const import (
     TEST_SENSOR_INDEX2,
     TEST_SENSOR_INDEX_NO_LOCATION,
 )
-from .helpers import MockConfigEntry, approx, async_fire_time_changed, snapshot_platform
+from .helpers import (
+    MockConfigEntry,
+    approx,
+    async_fire_time_changed,
+    clear_data,
+    runtime_data,
+    snapshot_platform,
+)
 
 
 async def test_sensor_snapshot(
@@ -842,7 +849,7 @@ async def test_entity_helpers_when_coordinator_data_missing(
     )
     entity = PurpleAirSensorEntity(config_entry, TEST_SENSOR_INDEX1, description)
 
-    config_entry.runtime_data.sensors.data = None
+    clear_data(runtime_data(config_entry).sensors)
     assert entity.native_value is None
     assert entity.extra_state_attributes == {}
     assert entity.maybe_sensor_data() is None
@@ -867,7 +874,7 @@ async def test_stale_guard_reference_none_keeps_sensor_healthy(
     stale_like_sensor = get_sensors_response.data[TEST_SENSOR_INDEX1].model_copy(
         update={"last_seen_utc": datetime(2000, 1, 1)}
     )
-    config_entry.runtime_data.sensors.data = get_sensors_response.model_copy(
+    runtime_data(config_entry).sensors.data = get_sensors_response.model_copy(
         update={
             "data": {
                 **get_sensors_response.data,
@@ -895,7 +902,7 @@ async def test_organization_native_value_none_without_data(
     )
     entity = PurpleAirOrganizationSensorEntity(config_entry, description)
 
-    config_entry.runtime_data.organization.data = None
+    clear_data(runtime_data(config_entry).organization)
     assert entity.native_value is None
 
 

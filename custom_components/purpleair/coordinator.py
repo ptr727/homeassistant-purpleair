@@ -139,7 +139,7 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
     2. **Cache static device-info fields for 24 h.** ``name``, ``hardware``,
        ``model``, ``firmware_version``, ``latitude``, and ``longitude``
        almost never change between readings. They are fetched once at first
-       refresh, cached in ``_static_cache``, and only re-fetched every
+       refresh, cached in ``static_cache``, and only re-fetched every
        ``STATIC_REFRESH_INTERVAL``. Each response is merged with the cache
        so entities always observe a fully-populated ``SensorModel`` even
        when the on-wire response omitted those fields. Reloading the
@@ -167,24 +167,25 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
             entry.data[CONF_API_KEY],
             session=aiohttp_client.async_get_clientsession(hass),
         )
-        self._registry_unsub: CALLBACK_TYPE | None = None
-        self._static_cache: dict[int, SensorModel] = {}
+        self.registry_unsub: CALLBACK_TYPE | None = None
+        self.static_cache: dict[int, SensorModel] = {}
         self._last_static_refresh: datetime | None = None
 
     async def async_setup(self) -> None:
         """Subscribe to entity-registry changes to pick up enable/disable."""
-        self._registry_unsub = self.hass.bus.async_listen(
+        self.registry_unsub = self.hass.bus.async_listen(
             er.EVENT_ENTITY_REGISTRY_UPDATED,
             self._handle_registry_update,
         )
         # Release on entry unload.
-        self.config_entry.async_on_unload(self._async_release_registry_listener)
+        self.config_entry.async_on_unload(self.async_release_registry_listener)
 
     @callback
-    def _async_release_registry_listener(self) -> None:
-        if self._registry_unsub is not None:
-            self._registry_unsub()
-            self._registry_unsub = None
+    def async_release_registry_listener(self) -> None:
+        """Unsubscribe the entity registry listener. Safe to call twice."""
+        if self.registry_unsub is not None:
+            self.registry_unsub()
+            self.registry_unsub = None
 
     @callback
     def _handle_registry_update(
@@ -216,7 +217,7 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
         """Get map URL."""
         return self._api.get_map_url(sensor_index)
 
-    def _should_fetch_static(self) -> bool:
+    def should_fetch_static(self) -> bool:
         """Return True when STATIC_DEVICE_FIELDS must be included in the next request.
 
         True on first refresh, whenever a new subentry's sensor is missing from
@@ -226,12 +227,12 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
         if self._last_static_refresh is None:
             return True
         for subentry in self.config_entry.subentries.values():
-            if int(subentry.data[CONF_SENSOR_INDEX]) not in self._static_cache:
+            if int(subentry.data[CONF_SENSOR_INDEX]) not in self.static_cache:
                 return True
         age = datetime.now(UTC) - self._last_static_refresh
         return age >= STATIC_REFRESH_INTERVAL
 
-    def _compute_requested_fields(self, include_static: bool) -> list[str]:
+    def compute_requested_fields(self, include_static: bool) -> list[str]:
         """Compute the fields to request from the API.
 
         Always returns AVAILABILITY_FIELDS (drive availability) plus the
@@ -298,7 +299,7 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
         return sorted(requested)
 
     @callback
-    def _update_static_cache(self, response: GetSensorsResponse) -> None:
+    def update_static_cache(self, response: GetSensorsResponse) -> None:
         """Refresh the in-memory static cache from a response that requested them."""
         for sensor_index, live in response.data.items():
             # Only cache if the response actually populated at least one static
@@ -307,17 +308,17 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
             if any(
                 getattr(live, attr, None) is not None for attr in _STATIC_MODEL_ATTRS
             ):
-                self._static_cache[sensor_index] = live
+                self.static_cache[sensor_index] = live
         self._last_static_refresh = datetime.now(UTC)
 
     @callback
-    def _merge_static_cache(self, response: GetSensorsResponse) -> GetSensorsResponse:
+    def merge_static_cache(self, response: GetSensorsResponse) -> GetSensorsResponse:
         """Overlay cached static values onto each SensorModel in the response."""
-        if not self._static_cache:
+        if not self.static_cache:
             return response
         merged: dict[int, SensorModel] = {}
         for sensor_index, live in response.data.items():
-            cached = self._static_cache.get(sensor_index)
+            cached = self.static_cache.get(sensor_index)
             if cached is None:
                 merged[sensor_index] = live
                 continue
@@ -347,11 +348,11 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
         ]
         read_key_list: list[str] | None = read_keys or None
 
-        include_static = self._should_fetch_static()
+        include_static = self.should_fetch_static()
 
         try:
             response = await self._api.sensors.async_get_sensors(
-                self._compute_requested_fields(include_static),
+                self.compute_requested_fields(include_static),
                 sensor_indices=index_list,
                 read_keys=read_key_list,
             )
@@ -395,9 +396,9 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
         )
 
         if include_static:
-            self._update_static_cache(response)
+            self.update_static_cache(response)
 
-        return self._merge_static_cache(response)
+        return self.merge_static_cache(response)
 
 
 class PurpleAirOrganizationCoordinator(DataUpdateCoordinator[GetOrganizationResponse]):

@@ -223,7 +223,7 @@ class PurpleAirSensorEntityDescription(SensorEntityDescription):
       ``hardware=None``: a transient miss self-heals on next setup; failing
       open would orphan an unusable entity on truly no-hardware devices that
       users would have to clean up manually.
-    - ``coordinator._compute_requested_fields`` only checks whether the gate
+    - ``coordinator.compute_requested_fields`` only checks whether the gate
       is set (hardware isn't known yet on first refresh) and excludes the
       description's ``api_fields`` from the first-refresh fallback. The
       registry walk on subsequent refreshes adds the field only if the

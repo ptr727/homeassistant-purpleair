@@ -102,8 +102,8 @@ Legibility rules. Necessary but not sufficient: a perfectly styled workflow can 
 - **Action pinning.** Pin every action to a commit SHA with a trailing `# vX.Y.Z` comment. Use `# vX` only
   when the upstream floating major tag has no specific patch SHA. The **sole exception is
   `dotnet/nbgv@master`** (see D9.1). Actions that float a vendor `@master` ref by design
-  (`home-assistant/actions/hassfest@<sha> # master`) stay SHA-pinned with the `master` provenance noted in
-  the comment.
+  stay SHA-pinned with the `master` provenance noted in the comment.
+  `home-assistant/actions/hassfest` publishes release tags, so its pin comment names one.
 - **Filename.** Reusable workflows end in `-task.yml`; entry workflows end in what they do
   (`-pull-request.yml`, `-release.yml`, `check-ha-version.yml`). A `-task.yml` is `uses:`-d, never triggered
   directly.
@@ -629,8 +629,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
 - **D9.1** Every action SHA-pinned with a version comment, **sole exception `dotnet/nbgv@master`**: its tag
   stream lags `master`, so Dependabot tag-tracking would only propose downgrades to stale tags. The
   rationale is documented inline in the hub's `get-version-task.yml`, which this repo reaches by pin.
-  (`home-assistant/actions/hassfest` is SHA-pinned with `# master` noting its floating provenance, not an
-  exception to pinning.)
+  (`home-assistant/actions/hassfest` is SHA-pinned at a release tag, which its version comment names.)
 - **D9.2** File/workflow/job/step names follow the suffix rules; a ruleset-bound `context:` name moves only
   in lockstep with the hub's `repo-config/` payloads.
 - **D9.3** Multi-line bash `run:` blocks start `set -Eeuo pipefail`. Multi-line `if:` uses `>-`.
