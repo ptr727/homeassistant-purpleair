@@ -26,8 +26,8 @@ pytestmark = pytest.mark.skipif(
 # The npm stub keeps a pin bump from reaching the host's real npm.
 # The curl stub records its process ID and blocks, holding the run inside the download snippet until it is stopped.
 STUBS = {
-    "uv": '#!/bin/sh\nif [ "$1" = venv ]; then mkdir -p .venv/bin && : > .venv/bin/activate; fi\n',
-    "python": "#!/bin/sh\nexit 0\n",
+    "uv": '#!/bin/sh\necho "$*" >> "$STUB_UV_LOG"\nif [ "$1" = venv ]; then mkdir -p .venv/bin && : > .venv/bin/activate; fi\n',
+    "python": '#!/bin/sh\ncase "$*" in *package_constraints*) echo constraints.txt ;; esac\n',
     "git": "#!/bin/sh\necho 'fatal: not a git repository' >&2\nexit 128\n",
     "markdownlint-cli2": "#!/bin/sh\necho 'markdownlint-cli2 v0.22.1'\n",
     "npm": "#!/bin/sh\nexit 0\n",
@@ -90,6 +90,7 @@ def test_setup_interrupted_stops_its_download_and_dies_by_the_signal(
             [str(stubs), str(Path(sys.executable).parent), "/usr/bin", "/bin"]
         ),
         "CURL_PID_FILE": str(curl_pid_file),
+        "STUB_UV_LOG": str(tmp_path / "uv.log"),
     }
     process = subprocess.Popen(
         ["bash", str(checkout / "scripts" / "setup")],
@@ -116,3 +117,7 @@ def test_setup_interrupted_stops_its_download_and_dies_by_the_signal(
     assert stderr.splitlines()[-1:] == [f"scripts/setup: interrupted by {signum.name}"]
     assert "Traceback" not in stderr
     assert not curl_survived
+    assert (
+        "pip install --constraint constraints.txt --requirement requirements.txt"
+        " --requirement requirements-test.txt"
+    ) in (tmp_path / "uv.log").read_text().splitlines()

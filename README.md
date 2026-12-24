@@ -6,7 +6,7 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 
 ## Build and Distribution <!-- omit from toc -->
 
-- **Source Code**: [GitHub][github-link] for source, issues, discussions, and CI/CD pipelines.
+- **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
 - **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that HACS installs.
 
 ### Build Status <!-- omit from toc -->
@@ -280,9 +280,8 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 ## Questions or Issues
 
 - **General questions**:
-  - Use the [Discussions][discussions-link] forum for general questions.
+  - File an issue in [Issues][issues-link].
 - **Bug reports**:
-  - Ask in the [Discussions][discussions-link] forum if you are not sure if it is a bug.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
 
@@ -290,8 +289,9 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 - **Branching workflow**:
   - Feature branch -> `develop` via **squash merge**; `develop` -> `main` via **merge commit**. Both methods are pinned in the branch rulesets.
-  - CI runs on every pull request, including pull requests from forks. The release zip is smoke-built only when the integration or its build inputs change.
-  - Dependabot and the HA-version-bump bot target `develop` and auto-merge once the required check passes.
+  - Only a collaborator, or one of the repository's own bots, opens a pull request, per [`GOVERNANCE.md`][governance] "PR Review Etiquette". Anyone else files an issue in [Issues][issues-link].
+  - CI runs on every pull request. The release zip is smoke-built only when the integration or its build inputs change.
+  - Dependabot targets `main` and `develop`, and the HA-version-bump bot targets `develop`. Their pull requests auto-merge once the required check passes.
   - See [`WORKFLOW.md`][workflow] and [`OPERATIONS.md`][operations] for the full release flow and HA-version-bump process.
 - **Code style**:
   - [ruff][ruff-link] (config in [`.ruff.toml`][ruff-config]), `mypy --strict`, and `pyright`. See [`CODESTYLE.md`][codestyle] and [`.editorconfig`][editorconfig]. Apply auto-fixes with `scripts/fix`, verify with `scripts/lint` (CI runs the same checks).
@@ -304,10 +304,12 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 The third-party tools, libraries, and actions this project depends on.
 
+- [actionlint][actionlint-link]: GitHub Actions workflow linter.
 - [Codecov][codecov-link]: Coverage reporting service.
 - [CodeRabbit][coderabbit-link]: AI code review service.
 - [Create Pull Request][create-pull-request-link]: GitHub action that opens a pull request from workspace changes.
 - [cspell][cspell-link]: Spell checker.
+- [Docker][docker-link]: Container build and runtime platform.
 - [editorconfig-checker][editorconfig-checker-link]: Line-ending and whitespace linter.
 - [GitHub Actions][github-actions-link]: CI and automation runner.
 - [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
@@ -328,6 +330,8 @@ The third-party tools, libraries, and actions this project depends on.
 - [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
 - [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
+- [ShellCheck][shellcheck-link]: Shell script linter.
+- [shfmt][shfmt-link]: Shell script formatter.
 - [uv][uv-link]: Python package and project manager.
 
 ## Credits
@@ -366,7 +370,6 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 [actions-link]: https://github.com/ptr727/homeassistant-purpleair/actions
 [commits-link]: https://github.com/ptr727/homeassistant-purpleair/commits/main
-[discussions-link]: https://github.com/ptr727/homeassistant-purpleair/discussions
 [github-link]: https://github.com/ptr727/homeassistant-purpleair
 [issues-link]: https://github.com/ptr727/homeassistant-purpleair/issues
 [releases-link]: https://github.com/ptr727/homeassistant-purpleair/releases
@@ -377,6 +380,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [codestyle]: ./CODESTYLE.md
 [devcontainer]: ./DEVCONTAINER.md
 [editorconfig]: ./.editorconfig
+[governance]: ./GOVERNANCE.md
 [history]: ./HISTORY.md
 [license]: ./LICENSE
 [notice]: ./NOTICE
@@ -388,12 +392,14 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 <!-- External -->
 
+[actionlint-link]: https://github.com/rhysd/actionlint
 [airnow-aqi-link]: https://www.airnow.gov/aqi/aqi-basics/
 [codecov-link]: https://about.codecov.io/
 [coderabbit-link]: https://www.coderabbit.ai/
 [coverage-link]: https://app.codecov.io/gh/ptr727/homeassistant-purpleair
 [create-pull-request-link]: https://github.com/marketplace/actions/create-pull-request
 [cspell-link]: https://cspell.org
+[docker-link]: https://www.docker.com/
 [editorconfig-checker-link]: https://github.com/editorconfig-checker/editorconfig-checker
 [epa-pm25-link]: https://cfpub.epa.gov/si/si_public_record_report.cfm?dirEntryId=353088&Lab=CEMM
 [free-points-link]: https://community.purpleair.com/t/api-points-for-sensor-owners/7525
@@ -427,4 +433,6 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [qodo-link]: https://www.qodo.ai/
 [qualityscale-rules-link]: https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/
 [ruff-link]: https://docs.astral.sh/ruff/
+[shellcheck-link]: https://www.shellcheck.net/
+[shfmt-link]: https://github.com/mvdan/sh
 [uv-link]: https://docs.astral.sh/uv/

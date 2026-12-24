@@ -42,6 +42,12 @@ runs:
         uv pip install --python .venv/bin/python \
           "homeassistant==$ha" \
           "pytest-homeassistant-custom-component==$hacc"
+        # The constraints file must match the installed Home Assistant, since another version's file gives uv no solution.
+        # So the leg installs once to provide that file, and again under it.
+        constraints=$(.venv/bin/python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+        uv pip install --python .venv/bin/python --constraint "$constraints" \
+          "homeassistant==$ha" \
+          "pytest-homeassistant-custom-component==$hacc"
         echo "Testing Home Assistant $ha with pytest-homeassistant-custom-component $hacc"
 
     # HA keeps an installed library while it satisfies the manifest's >= minimum.
