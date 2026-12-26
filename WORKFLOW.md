@@ -716,7 +716,7 @@ run/skip + version + release + artifact-end-state, then compare to expected.
 | S12 | Dependabot semver-major bump | merge-bot enables auto-merge like any tier -> merges once the required checks pass; no publish | D8.2 |
 | S13 | a branch is **deleted** | no `pull_request` event fires, so CI does not run -> no failed run, no pending required check | D1.1 |
 | S14 | dispatch against a regressed tip (a failing test) | `validate` reds -> `publish` skips (requires `success`) -> no broken release ships | D4.6 |
-| S15 | a bot's workflow bump lands on the dispatched branch during a publish | the run dispatches the publisher on that branch and cancels before any release, then the new run retests and publishes the head | D4.8 |
+| S15 | a bot's workflow bump lands on the dispatched branch during a publish that creates a new tag | the run dispatches the publisher on that branch and cancels before any release, then the new run retests and publishes the head | D4.8 |
 | S16 | pull request from a fork | the gate runs with a read-only token and no repository secrets. The Codecov upload is tokenless and best-effort. The aggregator gates the merge as for any pull request | D1.5, D6.2 |
 
 ### 5C. Live probe (where warranted, never publishing)
