@@ -528,8 +528,9 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   Hub credential. HACS reads the public GitHub Release asset, so no external publish key exists. *Prevents a
   leaked publish credential (there is none to leak).*
 - **D4.8 A release the token cannot tag is superseded.** Output: `GITHUB_TOKEN` cannot create a tag once
-  the branch head carries different `.github/workflows` files than the built commit. The hub task's
-  `github-release` job then checks every push since the built commit. Where each one was by
+  the branch head carries different `.github/workflows` files than the built commit. Before creating a new tag,
+  the hub task's `github-release` job therefore checks every push since the built commit. A dispatch that
+  refreshes a release whose tag exists skips the check. Where each one was by
   `ptr727-codegen[bot]` or `dependabot[bot]`, it dispatches `publish-release.yml` on that branch and
   cancels its own run before creating any release. Otherwise the run fails. The dispatched run is an
   ordinary dispatch of the new head, so it retests before publishing. *Prevents a bot's workflow bump
@@ -680,7 +681,7 @@ fact behind each applicable guarantee with a `file:line` citation:
   `fail_on_unmatched_files: true`, and the `build-release-asset` hook asserts the files-at-root HACS layout.
 - **D5:** the hub task's `release-asset-*` upload sets `retention-days: 1`. Its delete step is
   `continue-on-error: true`, deletes by name, and is independent of any required check.
-- **D4.8:** the hub task's supersede step checks the workflow files, the pusher allowlist, and the branch
+- **D4.8:** the hub task's supersede step runs only where the release does not exist yet. It checks the workflow files, the pusher allowlist, and the branch
   head. It then dispatches the publisher and cancels its run before the release-create step.
 - **D6:** CI is `pull_request`, plus `workflow_dispatch` under another aggregator name. The aggregator
   context has exactly one producer, the `pull_request` run.
