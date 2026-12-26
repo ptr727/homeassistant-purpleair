@@ -528,10 +528,11 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   Hub credential. HACS reads the public GitHub Release asset, so no external publish key exists. *Prevents a
   leaked publish credential (there is none to leak).*
 - **D4.8 A release the token cannot tag is superseded.** Output: `GITHUB_TOKEN` cannot create a tag once
-  the branch head carries different `.github/workflows` files than the built commit. The hub task's
-  `github-release` job then checks every push since the built commit. Where each one was by
+  the branch head carries different `.github/workflows` files than the built commit. Before creating a new tag,
+  the hub task's `github-release` job therefore checks every push since the built commit. Where each one was by
   `ptr727-codegen[bot]` or `dependabot[bot]`, it dispatches `publish-release.yml` on that branch and
-  cancels its own run before creating any release. Otherwise the run fails. The dispatched run is an
+  cancels its own run before creating any release. Otherwise the run fails. A dispatch that refreshes a
+  release whose tag exists skips this check. The superseding run is an
   ordinary dispatch of the new head, so it retests before publishing. *Prevents a bot's workflow bump
   stranding a dispatched release.* Three gaps stay open. A push landing between the check and the dispatch
   reaches the new run unchecked. The new run also replaces any dispatch pending in that branch's
@@ -680,7 +681,7 @@ fact behind each applicable guarantee with a `file:line` citation:
   `fail_on_unmatched_files: true`, and the `build-release-asset` hook asserts the files-at-root HACS layout.
 - **D5:** the hub task's `release-asset-*` upload sets `retention-days: 1`. Its delete step is
   `continue-on-error: true`, deletes by name, and is independent of any required check.
-- **D4.8:** the hub task's supersede step checks the workflow files, the pusher allowlist, and the branch
+- **D4.8:** the hub task's supersede step runs only where the release does not exist yet. It checks the workflow files, the pusher allowlist, and the branch
   head. It then dispatches the publisher and cancels its run before the release-create step.
 - **D6:** CI is `pull_request`, plus `workflow_dispatch` under another aggregator name. The aggregator
   context has exactly one producer, the `pull_request` run.
@@ -716,7 +717,7 @@ run/skip + version + release + artifact-end-state, then compare to expected.
 | S12 | Dependabot semver-major bump | merge-bot enables auto-merge like any tier -> merges once the required checks pass; no publish | D8.2 |
 | S13 | a branch is **deleted** | no `pull_request` event fires, so CI does not run -> no failed run, no pending required check | D1.1 |
 | S14 | dispatch against a regressed tip (a failing test) | `validate` reds -> `publish` skips (requires `success`) -> no broken release ships | D4.6 |
-| S15 | a bot's workflow bump lands on the dispatched branch during a publish | the run dispatches the publisher on that branch and cancels before any release, then the new run retests and publishes the head | D4.8 |
+| S15 | a bot's workflow bump lands on the dispatched branch during a publish that creates a new tag | the run dispatches the publisher on that branch and cancels before any release, then the new run retests and publishes the head | D4.8 |
 | S16 | pull request from a fork | the gate runs with a read-only token and no repository secrets. The Codecov upload is tokenless and best-effort. The aggregator gates the merge as for any pull request | D1.5, D6.2 |
 
 ### 5C. Live probe (where warranted, never publishing)
