@@ -529,10 +529,10 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   leaked publish credential (there is none to leak).*
 - **D4.8 A release the token cannot tag is superseded.** Output: `GITHUB_TOKEN` cannot create a tag once
   the branch head carries different `.github/workflows` files than the built commit. Before creating a new tag,
-  the hub task's `github-release` job therefore checks every push since the built commit. A dispatch that
-  refreshes a release whose tag exists skips the check. Where each one was by
+  the hub task's `github-release` job therefore checks every push since the built commit. Where each one was by
   `ptr727-codegen[bot]` or `dependabot[bot]`, it dispatches `publish-release.yml` on that branch and
-  cancels its own run before creating any release. Otherwise the run fails. The dispatched run is an
+  cancels its own run before creating any release. Otherwise the run fails. A dispatch that refreshes a
+  release whose tag exists skips this check. The superseding run is an
   ordinary dispatch of the new head, so it retests before publishing. *Prevents a bot's workflow bump
   stranding a dispatched release.* Three gaps stay open. A push landing between the check and the dispatch
   reaches the new run unchecked. The new run also replaces any dispatch pending in that branch's
