@@ -279,9 +279,8 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 ## Questions or Issues
 
-- **General questions**:
-  - File an issue in [Issues][issues-link].
 - **Bug reports**:
+  - This repository takes bug reports only. See [`CONTRIBUTING.md`][contributing] for what a report needs.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
 
@@ -289,7 +288,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 
 - **Branching workflow**:
   - Feature branch -> `develop` via **squash merge**; `develop` -> `main` via **merge commit**. Both methods are pinned in the branch rulesets.
-  - Only a collaborator, or one of the repository's own bots, opens a pull request, per [`GOVERNANCE.md`][governance] "PR Review Etiquette". Anyone else files an issue in [Issues][issues-link].
+  - Only a collaborator, or one of the repository's own bots, opens a pull request, per [`CONTRIBUTING.md`][contributing].
   - CI runs on every pull request. The release zip is smoke-built only when the integration or its build inputs change.
   - Dependabot targets `main` and `develop`, and the HA-version-bump bot targets `develop`. Their pull requests auto-merge once the required check passes.
   - See [`WORKFLOW.md`][workflow] and [`OPERATIONS.md`][operations] for the full release flow and HA-version-bump process.
@@ -378,9 +377,9 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 [audit]: ./AUDIT.md
 [codestyle]: ./CODESTYLE.md
+[contributing]: ./CONTRIBUTING.md
 [devcontainer]: ./DEVCONTAINER.md
 [editorconfig]: ./.editorconfig
-[governance]: ./GOVERNANCE.md
 [history]: ./HISTORY.md
 [license]: ./LICENSE
 [notice]: ./NOTICE
