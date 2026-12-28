@@ -32,7 +32,7 @@ jobs:
   # It reports publish=true for the schedule too, so the publish job below also requires a dispatch.
   plan:
     name: Plan release job
-    uses: ptr727/ProjectTemplate/.github/workflows/publish-plan-task.yml@d9e3d303db387aa51491edabe27d30cbe6690839 # 2.0.1974
+    uses: ptr727/ProjectTemplate/.github/workflows/publish-plan-task.yml@f04de800a640b8cca35c6481cb7ee6416d35547a # 2.0.1980
     with:
       event_name: ${{ github.event_name }}
       actor: ${{ github.actor }}
@@ -62,7 +62,7 @@ jobs:
   validate:
     name: Validate job
     needs: [plan, read-versions]
-    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@d9e3d303db387aa51491edabe27d30cbe6690839 # 2.0.1974
+    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@f04de800a640b8cca35c6481cb7ee6416d35547a # 2.0.1980
     permissions:
       contents: read
       pull-requests: read
@@ -84,7 +84,7 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       needs.plan.outputs.publish == 'true' &&
       needs.validate.result == 'success'
-    uses: ptr727/ProjectTemplate/.github/workflows/build-release-task.yml@d9e3d303db387aa51491edabe27d30cbe6690839 # 2.0.1974
+    uses: ptr727/ProjectTemplate/.github/workflows/build-release-task.yml@f04de800a640b8cca35c6481cb7ee6416d35547a # 2.0.1980
     # The hub task's release upload, artifact cleanup, and supersede dispatch-and-cancel (WORKFLOW.md D4.8) all write with GITHUB_TOKEN.
     permissions:
       contents: write
