@@ -181,7 +181,7 @@ Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `
 | [ruff](https://docs.astral.sh/ruff/) | lint + format + import sort | `.ruff.toml` (repo root) |
 | [mypy](https://mypy-lang.org/) | strict type gate | `[tool.mypy]` in `pyproject.toml` (`strict`, `follow_imports = "silent"`, `platform = "linux"`) |
 | [pyright](https://microsoft.github.io/pyright/) | type checker | `pyrightconfig.json` |
-| [pytest](https://docs.pytest.org/) | test runner | `pyproject.toml` `[tool.pytest.ini_options]` |
+| [pytest](https://docs.pytest.org/) | test runner + branch coverage | `[tool.pytest.ini_options]` in `pyproject.toml` |
 
 Two type checkers run, and **both are gates**. A strict `mypy` run over `custom_components/purpleair/` is required by the platinum quality-scale `strict-typing` rule. Its scope and strictness live in `pyproject.toml`'s `[tool.mypy]` section, so `scripts/lint` and the `pre-commit` hook run a bare `mypy`. `pyright` runs directly, configured by `pyrightconfig.json` at `typeCheckingMode: strict`. It is also the engine behind VS Code's **Pylance** extension, so the in-editor and CI experience stay in sync. Both run in `scripts/lint` and in CI.
 
@@ -228,62 +228,37 @@ tests/
 
 ### Code Style
 
+The general rules are in the `python-codestyle` Skill's [code style reference][python-code-style]. It covers formatting and linting, comments, docstrings, type hints, naming, imports, and patterns to avoid. The subsections below hold this repository's own settings and additions.
+
 #### Formatting and Linting
 
 - **`ruff format` is authoritative.** Don't argue with the formatter; if it reformats your code, that's the final form. Configure (target version, formatter behavior) in `.ruff.toml`, not via inline `# fmt:` directives.
 - **Run `scripts/fix` (`ruff format .` + `ruff check . --fix`) before committing.** Most ruff lint rules have safe autofixes; let the tool handle them. The configured rule families are listed under `[lint]` `select` in `.ruff.toml`. Add new rule families project-wide rather than scattering inline `# noqa` markers.
 - **`# noqa` is a last resort.** When you must use one, scope it narrowly (`# noqa: E501`, not bare `# noqa`) and add a short comment on the same line explaining why. False-positive patterns that recur across the codebase belong in `[lint]` `ignore` or `[lint.per-file-ignores]` in `.ruff.toml`, with a comment. Porting an existing codebase is not a license to add `ignore` / `per-file-ignores` blocks to mute newly surfaced lint - fix it (see [Analyzer Diagnostics and Suppressions](#analyzer-diagnostics-and-suppressions)).
 
-#### Comments
-
-- **Inline `#` comments**: keep tight and local. One line is preferred, but multi-line is fine when you need to document a non-obvious implementation constraint, a local trade-off, or coupling that future edits could easily break. Keep that rationale next to the affected block so the reviewer/maintainer sees it at edit-time.
-- **Don't explain *what* the code does** - well-named identifiers handle that. Don't reference the current task ("added for X", "used by Y"); that belongs in the PR description.
-
-#### Docstrings
-
-- Follow [PEP 257](https://peps.python.org/pep-0257/). Focus docstrings primarily on the **behavior contract** (what callers and tests can rely on), public semantics, and edge-case expectations. Implementation-local rationale belongs in inline `#` comments, not docstrings.
-- A short one-liner is fine for trivial functions and tests with self-documenting names.
-- For non-trivial behavior - non-obvious test scenarios, contracts a test pins, edge cases callers must know about, design trade-offs that are load-bearing for future maintainers - write a one-line summary, blank line, then a details paragraph. Multi-paragraph docstrings are fine when the contract earns it.
-- Design notes belong **in the code** (docstrings or inline comments). They do NOT belong in [`HISTORY.md`](./HISTORY.md) - that file is end-user release notes, not a design log.
-
 #### Type Hints
 
 - **Everything is typed.** `mypy --strict` over `custom_components/purpleair/` is a CI gate (the platinum `strict-typing` rule), and `pyright` runs alongside it at `typeCheckingMode: strict` over `custom_components/purpleair` and `tests` (see `pyrightconfig.json`). Both must be clean.
-- **Use modern syntax**: `list[int]` not `List[int]`, `dict[str, X]` not `Dict[str, X]`, `X | None` not `Optional[X]`, `from __future__ import annotations` only when needed for forward references.
 - **Pyright framework warts get a narrow, explained ignore.** A Home Assistant typing wart takes a narrow `# pyright: ignore[<rule>]` with a why-comment, never a disabled rule. One example is `Entity.*`, declared as `cached_property` while `CoordinatorEntity` re-declares them as plain `@property`. `DataUpdateCoordinator.data` needs no ignore: read it through `coordinator_data()` in [`coordinator.py`](./custom_components/purpleair/coordinator.py), which types the `None` before the first refresh. Prefer a published type or stub package, then a thin typed wrapper where an upstream symbol repeats, then a per-line ignore naming that symbol. Fix anything in our own code, write no local stubs, and never switch a rule off for a file or the project. Tests reach untyped upstream code through [`tests/components/purpleair/helpers.py`](./tests/components/purpleair/helpers.py). `reportUnnecessaryTypeIgnoreComment` fails a stale ignore. `pyrightconfig.json` escalates `reportUnnecessaryComparison` and `reportIncompatibleVariableOverride` to errors.
 - **`Final` annotation form.** Declare module-level constants with `Final`, never a plain assignment. Use `FOO: Final[<type>] = <value>` when the type is broader than the value, such as `API_KEY: Final[str] = "placeholder-key"` or `THRESHOLD: Final[timedelta] = timedelta(...)`, which is the form for production constants and most test fixtures. Use bare `FOO: Final = "<value>"` **only** when the constant is a TypedDict key and pyright's structural match needs the literal type preserved, such as `context={CONF_SOURCE: CONF_SOURCE_USER}` against Home Assistant's `ConfigFlowContext`, since `Final[str]` widens to `str` and breaks that match. Document the bare form with a comment so a later cleanup does not "fix" it. Never write `FOO: Final[Literal["x"]] = "x"`, which ruff PYI064 flags as redundant.
 - **First-party code is fixed, never excepted, mypy findings included.** A new port doesn't change that. A third-party library with missing or partial types takes its own types or a stub package first, then a thin typed wrapper. A one-off takes a per-line `# type: ignore[<code>]  # <reason>`, or `# pyright: ignore[<rule>]  # <reason>` for pyright. A line both checkers report carries both comments, mypy's first. A recurring mypy false positive never goes into `pyproject.toml`. The one config entry allowed is mypy's `ignore_missing_imports` for a named untyped module (see [Analyzer Diagnostics and Suppressions](#analyzer-diagnostics-and-suppressions)).
-
-#### Naming
-
-- `snake_case` for functions, methods, variables, modules, package directories.
-- `PascalCase` for classes, type aliases, type vars, enum members.
-- `UPPER_SNAKE_CASE` for module-level constants.
-- Single leading underscore for module-private; double leading underscore for name-mangled (rare - usually means rethink the design).
 
 #### Imports
 
 - **Let ruff sort imports.** `[lint]` `select` in `.ruff.toml` includes the `I` rule family (isort-equivalent), with Home Assistant's import conventions (`[lint.isort]`: `force-sort-within-sections`, `known-first-party = ["custom_components", "homeassistant", "tests"]`). Don't hand-sort.
 - Standard library first, then third-party, then first-party (the integration and `homeassistant`), separated per the configured isort sections - ruff enforces this automatically.
-- Avoid wildcard imports (`from x import *`) outside `__init__.py` re-exports.
 
 #### Patterns to Avoid
 
-- **Don't add backward-compat shims, `# removed` markers, or rename-to-`_` for unused vars** - just delete. Git history is the audit trail.
-- **Don't add error handling for impossible cases.** Trust internal code; only validate at boundaries (user input, parsed config, external APIs).
 - **Don't repeat a dict-key string literal.** When the same literal is a dict key in more than one place, such as `flow["handler"]` or `result["type"]`, promote it to a named constant. Reuse Home Assistant's canonical constants where they exist, such as `SOURCE_REAUTH` from `homeassistant.config_entries`. Production constants live in [`const.py`](./custom_components/purpleair/const.py) and test-only ones in [`tests/components/purpleair/const.py`](./tests/components/purpleair/const.py).
 - **Don't diverge from an established codebase pattern for a local improvement.** Before adopting a reviewer-suggested pattern in one file, sweep the codebase for the same construct. Where a convention already exists at several sites, match it, and adopt the new form only by migrating every site in the same pull request. A "better" idiom in one spot that creates a third style beside two existing ones is worse than the local imperfection.
-- **Don't use exceptions for expected control flow.** Exceptions are for *unexpected* states.
-- **Don't suppress errors silently** (`except Exception: pass`). Either handle the specific exception and document why it's safe, or let it propagate.
 
 ### Tests
 
+The general rules are in the `python-codestyle` Skill's [testing reference][python-testing]. The bullets below are this repository's own.
+
 - `pytest` with the configuration in `pyproject.toml` `[tool.pytest.ini_options]` (`asyncio_mode = "auto"`, `testpaths = ["tests"]`). Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`, then invoke `pytest`. Tests build on `pytest-homeassistant-custom-component`.
 - Tests live under `tests/components/purpleair/`, one test file per module under test, named `test_<module>.py`. The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
-- Test functions named `test_<scenario>_<expected_behavior>` - descriptive, not numbered.
-- Use fixtures (defined in `conftest.py` for shared ones, or per-test for narrowly-scoped) instead of setup/teardown methods.
-- **Avoid mocking when fakes work.** Hand-rolled fakes that implement the protocol you depend on are usually clearer and break less than `unittest.mock` magic.
-- **Test edge cases that the docstring promises**, not implementation details. If the test breaks when you refactor *without changing behavior*, the test is asserting on an implementation detail.
 
 ### Versioning
 
@@ -291,12 +266,10 @@ The integration's shipped version lives in `custom_components/purpleair/manifest
 
 ### Linter Cleanliness
 
-Before pushing or opening a PR:
+The general checks before a push or a pull request are in the `python-codestyle` Skill, under "Linter cleanliness". This repository adds the following:
 
-- VS Code's **Problems** pane should be quiet for the files you touched. The relevant linters are ruff (via the `charliermarsh.ruff` extension) and pyright (via the `ms-python.python` extension's bundled Pylance).
 - The `pre-commit` hook runs the four `scripts/lint` linters plus the prose and line-ending gates on every commit. `pytest` and the Docs lint set still run by hand before a push, per [`OPERATIONS.md`][operations] "Local Verification".
 - CI runs the same checks as `scripts/lint` (`ruff format --check` + `ruff check` + `mypy --strict` + `pyright`) plus `pytest`, as separate workflow steps (not by invoking the script) - the authoritative gate.
-- Markdown in this directory follows the repo-wide [Markdown and Spelling](#markdown-and-spelling) rules.
 
 ## Shell
 
@@ -331,6 +304,8 @@ The check is clean when `Invoke-ScriptAnalyzer -Path ([WildcardPattern]::Escape(
 [operations-local-verification]: ./OPERATIONS.md#local-verification
 [governance-verification-discipline]: ./GOVERNANCE.md#verification-discipline
 [pre-commit-config]: ./.pre-commit-config.yaml
+[python-code-style]: ./.github/skills/python-codestyle/references/code-style.md
+[python-testing]: ./.github/skills/python-codestyle/references/testing.md
 [root]: ./.editorconfig
 
 <!-- External -->
