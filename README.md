@@ -283,6 +283,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
   - This repository takes bug reports only. See [`CONTRIBUTING.md`][contributing] for what a report needs.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
+  - Attach a debug log to the report. Open **Settings -> Devices & services**, select this integration, and select **Enable debug logging** in its three-dot menu. Reproduce the issue, select **Disable debug logging** in the same menu, and download the log. The log can hold sensor names and locations and your PurpleAir organization name, so remove private details before you post it.
 
 ## Contributing
 
