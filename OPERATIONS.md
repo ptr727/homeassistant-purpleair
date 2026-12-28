@@ -27,7 +27,7 @@ docker run --rm -v "$PWD:/workdir" -w /workdir davidanson/markdownlint-cli2:late
 docker run --rm -v "$PWD:/workdir" -w /workdir rhysd/actionlint:latest -color
 docker run --rm -v "$PWD":/check --workdir /check mstruebing/editorconfig-checker:latest
 docker run --rm -v "$PWD:/workdir" -w /workdir koalaman/shellcheck:latest scripts/*
-docker run --rm -v "$PWD:/mnt" -w /mnt mvdan/shfmt:v3.14.1 -d scripts/*
+uv run --no-project python hub_fetch_run.py scripts/docker_lint.py --linter shfmt
 uvx check-jsonschema --builtin-schema vendor.github-actions -- .github/actions/*/action.yml
 ```
 

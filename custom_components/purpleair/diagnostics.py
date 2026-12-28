@@ -13,6 +13,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_SENSOR_READ_KEY
 from .coordinator import PurpleAirConfigEntry, coordinator_data
 
 CONF_TITLE = "title"
@@ -21,6 +22,7 @@ CONF_ORGANIZATION_NAME = "organization_name"
 
 TO_REDACT = {
     CONF_API_KEY,
+    CONF_SENSOR_READ_KEY,
     CONF_LATITUDE,
     CONF_LONGITUDE,
     # Config entry title and unique ID contain the API key (whole or part):
