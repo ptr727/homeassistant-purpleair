@@ -28,7 +28,7 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 **Version 1.0**:
 
 - Private sensor support via per-sensor read keys (free API points when querying your own sensors).
-- Subentry layout - one subentry per sensor; automatic v1 -> v2 migration from the built-in integration preserving entity IDs, devices, and long-term-statistics history.
+- Subentry layout, with one subentry per sensor.
 - Cost-aware field selection - only fields backing enabled entities are requested, and static device-info fields are fetched once per day.
 - Quality-aware availability - entities go unavailable on `channel_state == 0` ("No PM"), a stale `last_seen`, or `confidence < 50` when both PM channels are reporting (single-channel sensors aren't gated on confidence because there's no second channel to cross-check).
 - Account-level **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), backed by a daily refresh of `GET /v1/organization`. A persistent repair issue fires when the balance drops below seven days of consumption or the API rejects requests with `PaymentRequiredError`.
@@ -37,7 +37,6 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 - Enabled-by-default diagnostic entities: Confidence, Channel state, Last seen - these surface the values the availability gate uses, so a sensor marked Unavailable can be diagnosed at a glance from its device card. They cost zero extra API points (already fetched on every refresh).
 - Disabled-by-default diagnostic entities: Channel flags, PM2.5 ALT, PM2.5 10-minute/30-minute/60-minute/6-hour/24-hour/1-week averages.
 - Platinum-tier quality-scale compliance.
-- ⚠️ Automatic upgrading from the core v1 schema is a one-way operation.
 
 See [Release History][history] for complete release notes and older versions.
 
@@ -60,8 +59,7 @@ See [Release History][history] for complete release notes and older versions.
   - [US AQI from 24-Hour PM2.5 (`PM2.5 Air Quality Index`)](#us-aqi-from-24-hour-pm25-pm25-air-quality-index)
   - [Availability Signals](#availability-signals)
   - [API Points and Field Selection](#api-points-and-field-selection)
-- [Migration from the Built-in Integration](#migration-from-the-built-in-integration)
-  - [Upgrade: Built-in -\> Custom](#upgrade-built-in---custom)
+- [Read Keys](#read-keys)
   - [Switch an Existing Sensor to a Read Key](#switch-an-existing-sensor-to-a-read-key)
 - [Questions or Issues](#questions-or-issues)
 - [Contributing](#contributing)
@@ -81,7 +79,6 @@ See [Release History][history] for complete release notes and older versions.
 - **Hardware-aware entities.** The Volatile organic compounds (IAQ) entity is only created for devices whose `hardware` string indicates a BME680/688 gas sensor (PA-II-ZEN and newer). PA-I and original PA-II boards ship a BME280 with no gas-sensing capability, so the integration skips the entity entirely on those boards rather than registering one that would always sit at `unknown` (the API returns `voc: null`, which HA renders as Unknown for measurement entities). Existing installs that already have the entity registered keep it (the gate is bypassed for entities already present in the entity registry).
 - **Remaining-points diagnostics.** Account-level **Remaining points** and **Consumption rate** sensors (both enabled by default) plus a persistent repair issue when fewer than seven days of points remain or the API rejects requests with `PaymentRequiredError`.
 - **Platinum-tier quality scale.** Full [HA quality-scale][qualityscale-rules-link] platinum tier: `parallel-updates`, `entity-unavailable`, `log-when-unavailable`, `repair-issues`, `reconfiguration-flow`, entity translations, exception translations, >= 95 % test coverage, and more. See [`quality_scale.yaml`][qualityscale].
-- **Automatic v1 -> v2 migration.** Existing config entries from the built-in integration are converted to the subentry layout on first load; entity IDs, devices, and history are preserved.
 
 **Why private sensor support matters**:
 
@@ -91,7 +88,7 @@ See [Release History][history] for complete release notes and older versions.
 
 ## Installation
 
-> ⚠️ **Not the built-in PurpleAir integration.** This custom integration shares the `purpleair` domain with the core built-in one. When loaded, Home Assistant's loader picks the custom version over the built-in one and migrates existing config entries to the new integration. The upgrade is automatic and preserves entity IDs and history, but migration is a one-way operation (there's no supported path back to the built-in integration - it can't read the migrated v2 schema). In the **Add Integration** picker this appears as **"PurpleAir (custom)"** to distinguish it from the built-in **"PurpleAir"**.
+> ⚠️ **Not the built-in PurpleAir integration.** This integration does not import settings from the built-in one. Add your API key and sensors again after installing it.
 
 ### Via HACS (Recommended)
 
@@ -248,30 +245,15 @@ Free points are available for sensor owners who use their own sensor's Read Key;
 The integration tracks remaining points and consumption rate via the [Account-Level Diagnostics][account-level-diagnostics]. It raises a **PurpleAir API points are running low** repair issue when fewer than seven days of points remain at the current consumption rate. New small accounts can hit the threshold soon after install while the consumption rate stabilizes, which is expected. Two ways to clear the warning:
 
 - **Buy more points** at the [PurpleAir Developer dashboard][purpleair-projects-link].
-- **Use a per-sensor Read Key** for sensors you own. Queries to your own sensors with their Read Key cost zero points. For new sensors, enter the Read Key when adding (see [3. Add Sensors][add-sensors]). For sensors migrated from the built-in integration that don't yet have a Read Key, see [Switch an Existing Sensor to a Read Key][switch-sensor-to-read-key].
+- **Use a per-sensor Read Key** for sensors you own. Queries to your own sensors with their Read Key cost zero points. For new sensors, enter the Read Key when adding (see [3. Add Sensors][add-sensors]). For a sensor that doesn't have a Read Key yet, see [Switch an Existing Sensor to a Read Key][switch-sensor-to-read-key].
 
 A separate **PurpleAir API points are exhausted** repair issue fires (severity error) if the account runs out of points entirely; it clears automatically on the next successful refresh after points are restored.
 
-## Migration from the Built-in Integration
-
-### Upgrade: Built-in -> Custom
-
-1. Install this custom integration via [HACS][hacs-xyz-link] or by copying `custom_components/purpleair/` into your Home Assistant config directory.
-2. Restart Home Assistant. The installation has no effect until HA restarts - integrations are loaded once at startup.
-3. On startup, HA's loader prefers the custom integration over the built-in one (they share the `purpleair` domain). Your existing PurpleAir config entry stays in place in `.storage/core.config_entries` and is migrated to the subentry layout. Entity IDs, devices, and long-term statistics are preserved. **You do not need to remove the built-in integration first - it is part of core, not a separate installation.**
-4. You will see this warning in the log:
-
-    ```text
-    We found a custom integration purpleair which has not been tested by Home Assistant
-    ```
-
-    HA emits it for every custom integration and it is not a problem.
-
-If migration fails, the entry is marked `SETUP_ERROR`. Check **Settings -> System -> Repairs** and the log; empty v1 entries raise a targeted repair issue.
+## Read Keys
 
 ### Switch an Existing Sensor to a Read Key
 
-The built-in integration didn't support per-sensor Read Keys, so subentries migrated from it have only the sensor **Index** populated. If you own a sensor, switching it to use a per-sensor Read Key makes its API queries free. See [PurpleAir community: API points for sensor owners][free-points-link]. This is the recommended remediation when the [low-points repair issue][api-points-and-field-selection] fires on a small account.
+If you own a sensor, switching it to use a per-sensor Read Key makes its API queries free. See [PurpleAir community: API points for sensor owners][free-points-link]. This is the recommended remediation when the [low-points repair issue][api-points-and-field-selection] fires on a small account.
 
 In **Settings -> Devices & Services -> PurpleAir**, click ⋮ next to the sensor -> **Configure**, then enter the sensor's Read Key. The integration validates the key against PurpleAir before saving and reloads on success - long-term-statistics history, entity IDs, and devices are preserved (only the sensor's API authentication changes). The same flow can clear an existing Read Key by leaving the field blank, or replace one that's been rotated.
 

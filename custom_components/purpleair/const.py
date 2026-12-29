@@ -6,9 +6,7 @@ from typing import Final
 DOMAIN: Final[str] = "purpleair"
 LOGGER: Final[logging.Logger] = logging.getLogger(__package__)
 TITLE: Final[str] = "PurpleAir"
-SCHEMA_VERSION: Final[int] = 2
-
-CONF_LEGACY_SENSOR_INDICES: Final[str] = "sensor_indices"
+SCHEMA_VERSION: Final[int] = 1
 
 CONF_ADD_MAP_LOCATION: Final[str] = "add_map_location"
 CONF_ADD_OPTIONS: Final[str] = "add_options"

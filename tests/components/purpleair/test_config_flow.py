@@ -1262,10 +1262,9 @@ async def test_reconfigure_subentry_add_read_key(
     mock_aiopurpleair: Mock,
     api: Mock,
 ) -> None:
-    """Test reconfiguring a migrated subentry to add a Read Key.
+    """Test reconfiguring a subentry to add a Read Key.
 
-    The default config_subentry fixture has no Read Key set (mirrors a
-    subentry migrated from the built-in HA integration). The reconfigure
+    The default config_subentry fixture has no Read Key set. The reconfigure
     flow should accept a new Read Key and persist it without affecting
     the sensor index, unique_id, or other entity registry data.
     """
