@@ -8,7 +8,7 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
   - Requires Home Assistant 2026.10.0 or newer.
   - New services use the PurpleAir organization name as their service title (e.g. *Acme Corp* instead of *PurpleAir* / *PurpleAir (1)*) so multi-key installs stay legible at a glance. Falls back to the numbered default when the organization lookup is unavailable.
   - Private sensor support via per-sensor read keys (free API points when querying your own sensors).
-  - Subentry layout, with one subentry per sensor. Version 1.0 also imported the built-in integration's entries, which version 2.0 no longer does.
+  - Subentry layout, with one subentry per sensor. Entries from the built-in integration are imported automatically, preserving entity IDs, devices, and long-term-statistics history.
   - Cost-aware field selection - only fields backing enabled entities are requested, and static device-info fields are fetched once per day. Roughly 37 % fewer field-fetches per day than a naive implementation for a default install.
   - Quality-aware availability - entities go unavailable on `channel_state == 0` ("No PM"), a stale `last_seen`, or `confidence < 50` when both PM channels are reporting (single-channel sensors aren't gated on confidence because there's no second channel to cross-check).
   - Account-level **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), backed by a daily refresh of `GET /v1/organization`. A persistent repair issue fires when the balance drops below seven days of consumption or the API rejects requests with `PaymentRequiredError`.

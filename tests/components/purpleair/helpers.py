@@ -10,7 +10,6 @@ from pytest_homeassistant_custom_component.common import (  # pyright: ignore[re
     MockConfigEntry,
     async_fire_time_changed,
     load_fixture,
-    mock_device_registry,
     snapshot_platform,
 )
 from pytest_homeassistant_custom_component.components.diagnostics import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant_custom_component.components.diagnostics ships no types
@@ -40,7 +39,6 @@ __all__ = [
     "clear_data",
     "get_diagnostics",
     "load_fixture",
-    "mock_device_registry",
     "runtime_data",
     "snapshot_platform",
 ]

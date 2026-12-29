@@ -111,7 +111,7 @@ Copy `custom_components/purpleair/` into your Home Assistant `<config>/custom_co
 
 ### 2. Add the Integration in Home Assistant
 
-**Settings -> Devices & Services -> Add Integration -> PurpleAir** and paste your API key.
+**Settings -> Devices & Services -> Add Integration -> PurpleAir (custom)** and paste your API key. The entry named **PurpleAir** is the built-in integration.
 
 ### 3. Add Sensors
 
