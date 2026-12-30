@@ -4,24 +4,24 @@ from datetime import timedelta
 from types import MappingProxyType
 from unittest.mock import AsyncMock, Mock, patch
 
-from aiopurpleair.errors import (
+from freezegun.api import FrozenDateTimeFactory
+from ptr727_aiopurpleair.errors import (
     InvalidApiKeyError,
     InvalidRequestError,
     PaymentRequiredError,
     PurpleAirError,
 )
-from aiopurpleair.models.organizations import GetOrganizationResponse
-from aiopurpleair.models.sensors import GetSensorsResponse
-from freezegun.api import FrozenDateTimeFactory
+from ptr727_aiopurpleair.models.organizations import GetOrganizationResponse
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse
 import pytest
 
-from custom_components.purpleair.const import (
+from custom_components.ptr727_purpleair.const import (
     CONF_SENSOR,
     CONF_SENSOR_INDEX,
     CONF_SENSOR_READ_KEY,
     DOMAIN,
 )
-from custom_components.purpleair.coordinator import (
+from custom_components.ptr727_purpleair.coordinator import (
     ISSUE_LOW_API_POINTS,
     ISSUE_OUT_OF_API_POINTS,
     UPDATE_INTERVAL,

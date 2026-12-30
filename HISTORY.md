@@ -4,6 +4,14 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
 
 ## Release History
 
+- **Version 2.0**:
+  - Requires Home Assistant 2026.11.0 or newer, the first release with the Marketplace.
+  - ⚠️ The integration domain is now `ptr727_purpleair`. The community store accepts only domains that Home Assistant itself does not use. An existing install has to be removed and added again, see [Move From Version 1.0](./README.md#move-from-version-10).
+  - The integration can now run beside Home Assistant's built-in PurpleAir integration.
+  - ⚠️ Settings are no longer imported from the built-in integration. This integration never reads or changes its entries, devices, or entities.
+  - Requires `ptr727-aiopurpleair` 2.0, whose import package is `ptr727_aiopurpleair`. It installs beside the `aiopurpleair` library the built-in integration uses.
+  - The logger is now `custom_components.ptr727_purpleair`, and the release file is `ptr727_purpleair.zip`.
+
 - **Version 1.0**:
   - Requires Home Assistant 2026.10.0 or newer.
   - New services use the PurpleAir organization name as their service title (e.g. *Acme Corp* instead of *PurpleAir* / *PurpleAir (1)*) so multi-key installs stay legible at a glance. Falls back to the numbered default when the organization lookup is unavailable.

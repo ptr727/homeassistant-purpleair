@@ -3,7 +3,7 @@
 import asyncio
 from unittest.mock import AsyncMock, Mock, patch
 
-from aiopurpleair.errors import (
+from ptr727_aiopurpleair.errors import (
     ApiDisabledError,
     ApiKeyTypeMismatchError,
     InvalidApiKeyError,
@@ -11,11 +11,11 @@ from aiopurpleair.errors import (
     InvalidRequestError,
     PurpleAirError,
 )
-from aiopurpleair.models.keys import GetKeysResponse
-from aiopurpleair.models.organizations import GetOrganizationResponse
+from ptr727_aiopurpleair.models.keys import GetKeysResponse
+from ptr727_aiopurpleair.models.organizations import GetOrganizationResponse
 import pytest
 
-from custom_components.purpleair.const import (
+from custom_components.ptr727_purpleair.const import (
     CONF_ADD_MAP_LOCATION,
     CONF_ADD_OPTIONS,
     CONF_ADD_SENSOR_INDEX,

@@ -57,7 +57,7 @@ runs:
           [.requirements[] | select(startswith("ptr727-aiopurpleair>="))]
           | if length == 1 then .[0]
             else error("expected exactly one ptr727-aiopurpleair>= requirement") end
-        ' custom_components/purpleair/manifest.json)
+        ' custom_components/ptr727_purpleair/manifest.json)
         minimum=${requirement#ptr727-aiopurpleair>=}
         if [[ ! "$minimum" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
           echo "::error::Unsupported manifest requirement: $requirement"

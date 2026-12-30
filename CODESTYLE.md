@@ -155,7 +155,7 @@ This is packaged as the `python-codestyle` Skill at `.agents/skills/python-codes
 
 The rest of this section adapts that skill to this repo.
 
-This repo ships a **Home Assistant custom integration** (`custom_components/purpleair/`), not an installable package or wheel. The dev environment is a `uv`-managed `.venv` (`scripts/setup` runs `uv venv` + `uv pip install` from `requirements*.txt`), but there is no `uv.lock`, no build backend, and no `src/` layout - deal in the actual integration tree and the `scripts/*` dev loop described below.
+This repo ships a **Home Assistant custom integration** (`custom_components/ptr727_purpleair/`), not an installable package or wheel. The dev environment is a `uv`-managed `.venv`, which `scripts/setup` builds with `uv venv` and `uv pip install` from `requirements*.txt`. There is no `uv.lock`, no build backend, and no `src/` layout. Deal in the actual integration tree and the `scripts/*` dev loop described below.
 
 Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `hassfest`, `HACS` (not `Hacs`), `NBGV`.
 
@@ -183,7 +183,7 @@ Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `
 | [pyright](https://microsoft.github.io/pyright/) | type checker | `pyrightconfig.json` |
 | [pytest](https://docs.pytest.org/) | test runner + branch coverage | `[tool.pytest.ini_options]` in `pyproject.toml` |
 
-Two type checkers run, and **both are gates**. A strict `mypy` run over `custom_components/purpleair/` is required by the platinum quality-scale `strict-typing` rule. Its scope and strictness live in `pyproject.toml`'s `[tool.mypy]` section, so `scripts/lint` and the `pre-commit` hook run a bare `mypy`. `pyright` runs directly, configured by `pyrightconfig.json` at `typeCheckingMode: strict`. It is also the engine behind VS Code's **Pylance** extension, so the in-editor and CI experience stay in sync. Both run in `scripts/lint` and in CI.
+Two type checkers run, and **both are gates**. A strict `mypy` run over `custom_components/ptr727_purpleair/` is required by the platinum quality-scale `strict-typing` rule. Its scope and strictness live in `pyproject.toml`'s `[tool.mypy]` section, so `scripts/lint` and the `pre-commit` hook run a bare `mypy`. `pyright` runs directly, configured by `pyrightconfig.json` at `typeCheckingMode: strict`. It is also the engine behind VS Code's **Pylance** extension, so the in-editor and CI experience stay in sync. Both run in `scripts/lint` and in CI.
 
 ### Local Development Loop
 
@@ -203,10 +203,10 @@ The Python clean-compile (see [Clean-Compile Verification](#clean-compile-verifi
 
 ### Layout
 
-Home Assistant integration layout - the integration lives under `custom_components/purpleair/` and is loaded by Home Assistant from there; it is never built into a wheel:
+The integration lives under `custom_components/ptr727_purpleair/`, and Home Assistant loads it from there. It is never built into a wheel. This is the Home Assistant integration layout:
 
 ```text
-custom_components/purpleair/
+custom_components/ptr727_purpleair/
     manifest.json          # domain, requirements, version (NBGV-stamped at build)
     __init__.py            # integration setup/teardown
     config_flow.py
@@ -220,7 +220,7 @@ custom_components/purpleair/
     strings.json / translations/ / icons.json
 tests/
     conftest.py
-    components/purpleair/
+    components/ptr727_purpleair/
         test_<module>.py
         conftest.py
         fixtures/ / snapshots/
@@ -238,8 +238,8 @@ The general rules are in the `python-codestyle` Skill's [code style reference][p
 
 #### Type Hints
 
-- **Everything is typed.** `mypy --strict` over `custom_components/purpleair/` is a CI gate (the platinum `strict-typing` rule), and `pyright` runs alongside it at `typeCheckingMode: strict` over `custom_components/purpleair` and `tests` (see `pyrightconfig.json`). Both must be clean.
-- **Pyright framework warts get a narrow, explained ignore.** A Home Assistant typing wart takes a narrow `# pyright: ignore[<rule>]` with a why-comment, never a disabled rule. One example is `Entity.*`, declared as `cached_property` while `CoordinatorEntity` re-declares them as plain `@property`. `DataUpdateCoordinator.data` needs no ignore: read it through `coordinator_data()` in [`coordinator.py`](./custom_components/purpleair/coordinator.py), which types the `None` before the first refresh. Prefer a published type or stub package, then a thin typed wrapper where an upstream symbol repeats, then a per-line ignore naming that symbol. Fix anything in our own code, write no local stubs, and never switch a rule off for a file or the project. Tests reach untyped upstream code through [`tests/components/purpleair/helpers.py`](./tests/components/purpleair/helpers.py). `reportUnnecessaryTypeIgnoreComment` fails a stale ignore. `pyrightconfig.json` escalates `reportUnnecessaryComparison` and `reportIncompatibleVariableOverride` to errors.
+- **Everything is typed.** `mypy --strict` over `custom_components/ptr727_purpleair/` is a CI gate (the platinum `strict-typing` rule), and `pyright` runs alongside it at `typeCheckingMode: strict` over `custom_components/ptr727_purpleair` and `tests` (see `pyrightconfig.json`). Both must be clean.
+- **Pyright framework warts get a narrow, explained ignore.** A Home Assistant typing wart takes a narrow `# pyright: ignore[<rule>]` with a why-comment, never a disabled rule. One example is `Entity.*`, declared as `cached_property` while `CoordinatorEntity` re-declares them as plain `@property`. `DataUpdateCoordinator.data` needs no ignore: read it through `coordinator_data()` in [`coordinator.py`](./custom_components/ptr727_purpleair/coordinator.py), which types the `None` before the first refresh. Prefer a published type or stub package, then a thin typed wrapper where an upstream symbol repeats, then a per-line ignore naming that symbol. Fix anything in our own code, write no local stubs, and never switch a rule off for a file or the project. Tests reach untyped upstream code through [`tests/components/ptr727_purpleair/helpers.py`](./tests/components/ptr727_purpleair/helpers.py). `reportUnnecessaryTypeIgnoreComment` fails a stale ignore. `pyrightconfig.json` escalates `reportUnnecessaryComparison` and `reportIncompatibleVariableOverride` to errors.
 - **`Final` annotation form.** Declare module-level constants with `Final`, never a plain assignment. Use `FOO: Final[<type>] = <value>` when the type is broader than the value, such as `API_KEY: Final[str] = "placeholder-key"` or `THRESHOLD: Final[timedelta] = timedelta(...)`, which is the form for production constants and most test fixtures. Use bare `FOO: Final = "<value>"` **only** when the constant is a TypedDict key and pyright's structural match needs the literal type preserved, such as `context={CONF_SOURCE: CONF_SOURCE_USER}` against Home Assistant's `ConfigFlowContext`, since `Final[str]` widens to `str` and breaks that match. Document the bare form with a comment so a later cleanup does not "fix" it. Never write `FOO: Final[Literal["x"]] = "x"`, which ruff PYI064 flags as redundant.
 - **First-party code is fixed, never excepted, mypy findings included.** A new port doesn't change that. A third-party library with missing or partial types takes its own types or a stub package first, then a thin typed wrapper. A one-off takes a per-line `# type: ignore[<code>]  # <reason>`, or `# pyright: ignore[<rule>]  # <reason>` for pyright. A line both checkers report carries both comments, mypy's first. A recurring mypy false positive never goes into `pyproject.toml`. The one config entry allowed is mypy's `ignore_missing_imports` for a named untyped module (see [Analyzer Diagnostics and Suppressions](#analyzer-diagnostics-and-suppressions)).
 
@@ -250,7 +250,7 @@ The general rules are in the `python-codestyle` Skill's [code style reference][p
 
 #### Patterns to Avoid
 
-- **Don't repeat a dict-key string literal.** When the same literal is a dict key in more than one place, such as `flow["handler"]` or `result["type"]`, promote it to a named constant. Reuse Home Assistant's canonical constants where they exist, such as `SOURCE_REAUTH` from `homeassistant.config_entries`. Production constants live in [`const.py`](./custom_components/purpleair/const.py) and test-only ones in [`tests/components/purpleair/const.py`](./tests/components/purpleair/const.py).
+- **Don't repeat a dict-key string literal.** When the same literal is a dict key in more than one place, such as `flow["handler"]` or `result["type"]`, promote it to a named constant. Reuse Home Assistant's canonical constants where they exist, such as `SOURCE_REAUTH` from `homeassistant.config_entries`. Production constants live in [`const.py`](./custom_components/ptr727_purpleair/const.py) and test-only ones in [`tests/components/ptr727_purpleair/const.py`](./tests/components/ptr727_purpleair/const.py).
 - **Don't diverge from an established codebase pattern for a local improvement.** Before adopting a reviewer-suggested pattern in one file, sweep the codebase for the same construct. Where a convention already exists at several sites, match it, and adopt the new form only by migrating every site in the same pull request. A "better" idiom in one spot that creates a third style beside two existing ones is worse than the local imperfection.
 
 ### Tests
@@ -258,11 +258,11 @@ The general rules are in the `python-codestyle` Skill's [code style reference][p
 The general rules are in the `python-codestyle` Skill's [testing reference][python-testing]. The bullets below are this repository's own.
 
 - `pytest` with the configuration in `pyproject.toml` `[tool.pytest.ini_options]` (`asyncio_mode = "auto"`, `testpaths = ["tests"]`). Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`, then invoke `pytest`. Tests build on `pytest-homeassistant`.
-- Tests live under `tests/components/purpleair/`, one test file per module under test, named `test_<module>.py`. The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
+- Tests live under `tests/components/ptr727_purpleair/`, one test file per module under test, named `test_<module>.py`. The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
 
 ### Versioning
 
-The integration's shipped version lives in `custom_components/purpleair/manifest.json`. The checked-in value is the all-zero placeholder version; at build time NBGV computes the real version from `version.json` (major.minor floor `1.0` plus git height, adjusted by `versionHeightOffset`) and **stamps `manifest.json` on the runner only** - no commit, no `_version.py`, no `hatch-vcs`. See [WORKFLOW.md](./WORKFLOW.md) for the full version model. Don't hand-edit the placeholder.
+The integration's shipped version lives in `custom_components/ptr727_purpleair/manifest.json`. The checked-in value is the all-zero placeholder version. At build time NBGV computes the real version from `version.json`. That is the `major.minor` floor plus git height, adjusted by `versionHeightOffset`. The build **stamps `manifest.json` on the runner only**, with no commit, no `_version.py`, and no `hatch-vcs`. See [WORKFLOW.md](./WORKFLOW.md) for the full version model. Don't hand-edit the placeholder.
 
 ### Linter Cleanliness
 

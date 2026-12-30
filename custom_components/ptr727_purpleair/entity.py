@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from aiopurpleair.const import ChannelState
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
+from ptr727_aiopurpleair.const import ChannelState
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE, CONF_SHOW_ON_MAP
 from homeassistant.core import callback

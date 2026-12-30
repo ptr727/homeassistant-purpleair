@@ -13,7 +13,7 @@ inputs:
     description: NBGV SemVer2 stamped into manifest.json.
     required: true
   output-directory:
-    description: Absolute directory the hub task uploads from, which takes purpleair.zip at its top level.
+    description: Absolute directory the hub task uploads from, which takes ptr727_purpleair.zip at its top level.
     required: true
 
 runs:
@@ -28,23 +28,23 @@ runs:
         SEMVER2: ${{ inputs.semver2 }}
       run: |
         set -Eeuo pipefail
-        manifest=custom_components/purpleair/manifest.json
+        manifest=custom_components/ptr727_purpleair/manifest.json
         jq --arg v "$SEMVER2" '.version=$v' "$manifest" > "$manifest.tmp"
         mv "$manifest.tmp" "$manifest"
         echo "Stamped manifest.json version: $(jq -r .version "$manifest")"
 
     # HACS extracts the asset straight into <config>/custom_components/<domain>/, so the integration's files sit at the zip root.
-    # A nested purpleair/ wrapper would land one level too deep, where Home Assistant can't find it.
+    # A nested ptr727_purpleair/ wrapper would land one level too deep, where Home Assistant can't find it.
     # __pycache__ is excluded as defense in depth, since a clean checkout has none.
-    - name: Build purpleair.zip step
+    - name: Build ptr727_purpleair.zip step
       shell: bash
       env:
         OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
       run: |
         set -Eeuo pipefail
-        zip_path="$OUTPUT_DIRECTORY/purpleair.zip"
+        zip_path="$OUTPUT_DIRECTORY/ptr727_purpleair.zip"
         rm -f "$zip_path"
-        (cd custom_components/purpleair && zip -r "$zip_path" . -x '__pycache__/*' '*.pyc')
+        (cd custom_components/ptr727_purpleair && zip -r "$zip_path" . -x '__pycache__/*' '*.pyc')
         unzip -l "$zip_path"
 
     # Fail the build rather than ship a zip that breaks every HACS install.
@@ -55,16 +55,16 @@ runs:
         OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
       run: |
         set -Eeuo pipefail
-        zip_path="$OUTPUT_DIRECTORY/purpleair.zip"
+        zip_path="$OUTPUT_DIRECTORY/ptr727_purpleair.zip"
         entries=$(unzip -Z1 "$zip_path" | sed 's|^\./||')
         for required in manifest.json __init__.py; do
           if ! grep -qx "$required" <<<"$entries"; then
-            echo "::error::purpleair.zip is missing $required at its root, a HACS layout regression."
+            echo "::error::ptr727_purpleair.zip is missing $required at its root, a HACS layout regression."
             exit 1
           fi
         done
-        if grep -qE '^purpleair/' <<<"$entries"; then
-          echo "::error::purpleair.zip has a top-level purpleair/ wrapper, which HACS would extract one level too deep."
+        if grep -qE '^ptr727_purpleair/' <<<"$entries"; then
+          echo "::error::ptr727_purpleair.zip has a top-level ptr727_purpleair/ wrapper, which HACS would extract one level too deep."
           exit 1
         fi
-        echo "Zip layout OK: manifest.json and __init__.py at the root, no purpleair/ wrapper."
+        echo "Zip layout OK: manifest.json and __init__.py at the root, no ptr727_purpleair/ wrapper."

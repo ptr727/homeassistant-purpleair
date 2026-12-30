@@ -7,7 +7,7 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 ## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
-- **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that the Marketplace installs.
+- **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `ptr727_purpleair.zip` integration archive that the Marketplace installs.
 
 ### Build Status <!-- omit from toc -->
 
@@ -25,6 +25,13 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 
 ### Release Notes <!-- omit from toc -->
 
+**Version 2.0**:
+
+- Requires Home Assistant 2026.11.0 or newer.
+- ⚠️ The integration domain is now `ptr727_purpleair`, so it can run beside Home Assistant's built-in PurpleAir integration. An existing install has to be removed and added again, see [Move From Version 1.0](#move-from-version-10).
+- ⚠️ Settings are no longer imported from the built-in integration. This integration never reads or changes it.
+- The client library is `ptr727-aiopurpleair` 2.0, which installs beside the library the built-in integration uses.
+
 **Version 1.0**:
 
 - Private sensor support via per-sensor read keys (free API points when querying your own sensors).
@@ -36,7 +43,7 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 - Disabled-by-default derived entities: PM2.5 EPA mass concentration (US EPA piecewise humidity correction) and PM2.5 air quality index (US EPA AQI from the 24-hour average, 2024 NAAQS breakpoints).
 - Enabled-by-default diagnostic entities: Confidence, Channel state, Last seen - these surface the values the availability gate uses, so a sensor marked Unavailable can be diagnosed at a glance from its device card. They cost zero extra API points (already fetched on every refresh).
 - Disabled-by-default diagnostic entities: Channel flags, PM2.5 ALT, PM2.5 10-minute/30-minute/60-minute/6-hour/24-hour/1-week averages.
-- Platinum-tier quality-scale compliance.
+- Meets the platinum-tier quality-scale rules (self-assessed).
 
 See [Release History][history] for complete release notes and older versions.
 
@@ -46,6 +53,7 @@ See [Release History][history] for complete release notes and older versions.
 - [Installation](#installation)
   - [Install From the Marketplace](#install-from-the-marketplace)
   - [Install Manually](#install-manually)
+  - [Move From Version 1.0](#move-from-version-10)
 - [Configuration](#configuration)
   - [1. Get a PurpleAir API Key](#1-get-a-purpleair-api-key)
   - [2. Add the Integration in Home Assistant](#2-add-the-integration-in-home-assistant)
@@ -78,7 +86,7 @@ See [Release History][history] for complete release notes and older versions.
 - **Quality-aware availability.** Entities are marked unavailable when the sensor reports no PM data (`channel_state == 0`, "No PM"), when it has stopped reporting (`last_seen` older than 10 min), or when both Plantower channels are reporting and disagree too much (`confidence < 50`). Single-channel sensors (PA-I or one channel downgraded) aren't gated on confidence because there's no second channel to cross-check against - on those sensors the displayed Confidence value reflects internal sensor-health checks rather than channel agreement, so values typically sit between 20 and 40 by design and that's not a defect. Confidence, channel state, and last-seen diagnostic entities are all enabled by default so the reason a sensor went unavailable is visible at a glance from the device card.
 - **Hardware-aware entities.** The Volatile organic compounds (IAQ) entity is only created for devices whose `hardware` string indicates a BME680/688 gas sensor (PA-II-ZEN and newer). PA-I and original PA-II boards ship a BME280 with no gas-sensing capability, so the integration skips the entity entirely on those boards rather than registering one that would always sit at `unknown` (the API returns `voc: null`, which HA renders as Unknown for measurement entities). Existing installs that already have the entity registered keep it (the gate is bypassed for entities already present in the entity registry).
 - **Remaining-points diagnostics.** Account-level **Remaining points** and **Consumption rate** sensors (both enabled by default) plus a persistent repair issue when fewer than seven days of points remain or the API rejects requests with `PaymentRequiredError`.
-- **Platinum-tier quality scale.** Full [HA quality-scale][qualityscale-rules-link] platinum tier: `parallel-updates`, `entity-unavailable`, `log-when-unavailable`, `repair-issues`, `reconfiguration-flow`, entity translations, exception translations, >= 95 % test coverage, and more. See [`quality_scale.yaml`][qualityscale].
+- **Platinum-tier quality rules (self-assessed).** Home Assistant rates only its built-in integrations, so this rating is our own. It covers the full [HA quality-scale][qualityscale-rules-link] platinum tier: `parallel-updates`, `entity-unavailable`, `log-when-unavailable`, `repair-issues`, `reconfiguration-flow`, entity translations, exception translations, >= 95 % test coverage, and more. See [`quality_scale.yaml`][qualityscale].
 
 **Why private sensor support matters**:
 
@@ -88,7 +96,9 @@ See [Release History][history] for complete release notes and older versions.
 
 ## Installation
 
-> ⚠️ **Not the built-in PurpleAir integration.** This integration does not import settings from the built-in one. Add your API key and sensors again after installing it.
+> ⚠️ **Not the built-in PurpleAir integration.** The two are separate and can run side by side. This one does not import settings from the built-in one, so add your API key and sensors again after installing it.
+
+<!-- ha-marketplace:exclude-start -->
 
 ### Install From the Marketplace
 
@@ -97,11 +107,22 @@ The Marketplace is part of Home Assistant 2026.11 and newer.
 [![Open this repository in your Home Assistant instance.][install-shield]][install-link]
 
 1. Select the button above to open this repository in your Home Assistant instance.
-1. Download the integration, then restart Home Assistant.
+1. Download **PurpleAir (custom)**, then restart Home Assistant.
 
 ### Install Manually
 
-Copy `custom_components/purpleair/` into your Home Assistant `<config>/custom_components/` directory and restart Home Assistant.
+Copy `custom_components/ptr727_purpleair/` into your Home Assistant `<config>/custom_components/` directory and restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
+
+### Move From Version 1.0
+
+Version 2.0 has a new integration domain, so it does not take over a version 1.0 install.
+
+1. Save your PurpleAir API key and the Read Key of each sensor.
+1. Delete the PurpleAir entry in **Settings -> Devices & services**, remove version 1.0, and restart Home Assistant.
+1. Check that `<config>/custom_components/purpleair/` is gone.
+1. Install version 2.0, then add your API key and sensors.
 
 ## Configuration
 
@@ -216,7 +237,7 @@ Entities become **unavailable** when any of:
 - `channel_state` reports **No PM** (no PM sensor detected at all);
 - `last_seen` is more than 10 minutes behind the coordinator's `data_timestamp_utc` (the sensor has stopped reporting).
 
-Each transition is logged once at `INFO` under the `custom_components.purpleair` logger.
+Each transition is logged once at `INFO` under the `custom_components.ptr727_purpleair` logger.
 
 ### API Points and Field Selection
 
@@ -300,7 +321,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [GitHub Actions][github-actions-link]: CI and automation runner.
 - [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
 - [GitHub Dependabot][github-dependabot-link]: Dependency update bot.
-- [HACS][hacs-xyz-link]: Community store for Home Assistant custom integrations.
+- [HACS][hacs-xyz-link]: Community store for Home Assistant custom integrations, now built in as the Marketplace.
 - [hassfest][hassfest-link]: Home Assistant integration validator.
 - [Home Assistant][home-assistant-link]: Home automation platform.
 - [jq][jq-link]: JSON processor.
@@ -373,9 +394,9 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [license]: ./LICENSE
 [notice]: ./NOTICE
 [operations]: ./OPERATIONS.md
-[qualityscale]: ./custom_components/purpleair/quality_scale.yaml
+[qualityscale]: ./custom_components/ptr727_purpleair/quality_scale.yaml
 [ruff-config]: ./.ruff.toml
-[sensor]: ./custom_components/purpleair/sensor.py
+[sensor]: ./custom_components/ptr727_purpleair/sensor.py
 [workflow]: ./WORKFLOW.md
 
 <!-- External -->

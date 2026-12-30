@@ -18,7 +18,7 @@ from pytest_homeassistant.syrupy import (  # pyright: ignore[reportMissingTypeSt
     HomeAssistantSnapshotSerializer,
 )
 
-from custom_components.purpleair.coordinator import PurpleAirRuntimeData
+from custom_components.ptr727_purpleair.coordinator import PurpleAirRuntimeData
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowContext, FlowManager, FlowResult

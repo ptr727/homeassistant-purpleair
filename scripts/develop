@@ -29,9 +29,8 @@ source .venv/bin/activate
 scripts/init-config
 
 # Set the path to custom_components
-## This lets us have the structure we want <root>/custom_components/purpleair
-## while at the same time have Home Assistant configuration inside <root>/config
-## without resulting to symlinks.
+## This keeps the integration in <root>/custom_components/ptr727_purpleair and the
+## Home Assistant configuration in <root>/config, without symlinks.
 # `${PYTHONPATH:-}` keeps `set -u` happy when the variable is unset (default
 # outside venvs).
 export PYTHONPATH="${PYTHONPATH:-}:${PWD}/custom_components"

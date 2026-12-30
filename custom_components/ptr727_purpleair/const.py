@@ -3,7 +3,7 @@
 import logging
 from typing import Final
 
-DOMAIN: Final[str] = "purpleair"
+DOMAIN: Final[str] = "ptr727_purpleair"
 LOGGER: Final[logging.Logger] = logging.getLogger(__package__)
 TITLE: Final[str] = "PurpleAir"
 SCHEMA_VERSION: Final[int] = 1

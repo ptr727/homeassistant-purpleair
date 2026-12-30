@@ -6,10 +6,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from aiopurpleair.api import API
-from aiopurpleair.errors import InvalidApiKeyError, PaymentRequiredError, PurpleAirError
-from aiopurpleair.models.organizations import GetOrganizationResponse
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
+from ptr727_aiopurpleair.api import API
+from ptr727_aiopurpleair.errors import (
+    InvalidApiKeyError,
+    PaymentRequiredError,
+    PurpleAirError,
+)
+from ptr727_aiopurpleair.models.organizations import GetOrganizationResponse
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY
