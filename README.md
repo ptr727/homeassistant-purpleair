@@ -135,8 +135,8 @@ Copy `custom_components/ptr727_purpleair/` into your Home Assistant `<config>/cu
 Version 2.0 has a new integration domain, so it does not take over a version 1.0 install.
 
 1. Save your PurpleAir API key and the Read Key of each sensor.
-1. If version 1.0 does not load, delete `<config>/custom_components/purpleair/` and restart Home Assistant. Its entries cannot be deleted before that.
-1. Delete each PurpleAir entry in **Settings -> Devices & services**, uninstall version 1.0, and restart Home Assistant.
+1. If version 1.0 does not load, delete `<config>/custom_components/purpleair/` and restart Home Assistant.
+1. Delete each PurpleAir entry in **Settings -> Devices & services**, uninstall version 1.0, and restart Home Assistant. If an entry cannot be deleted, repair the built-in integration as described below, then try again.
 1. Check that `<config>/custom_components/purpleair/` is gone.
 1. Install version 2.0, then add your API key and sensors.
 1. Check that your automations and dashboards still find their entities. Most default entity IDs stay the same.
