@@ -145,19 +145,13 @@ This applies to an app that runs the same steps over many items, such as files.
 
 ## Python
 
-*This section is the style guide for the Python code this repo ships.*
+*This section applies only to the Python side. A repo with no Python projects still carries it (the file is carried whole) and ignores it.*
 
 The style guide for any Python project(s) in this repo covers the build-versus-lint-only profile split, the uv/ruff/pyright/mypy/pytest toolchain, and `src` layout. It covers the root `.python-version` that selects the Python line, and the settings that derive from it. The hub's default PyPI build leaf always runs on that line, since it requires a selector. It covers the target platform each type checker's config names in a tree that runs on one OS. It covers formatting and linting, comment and docstring conventions, type hints, naming, imports, and patterns to avoid. It covers test conventions, including the `pytest-cov` dependency and coverage selector a Python directory running pytest owes under `WORKFLOW.md` D1.6. It also covers versioning.
 
 A profile belongs to a declared directory, not to the repository. Each deliverable takes one build-profile directory of its own, except that a uv workspace is declared once, by its root. A repository declaring no Python directory has its root gated only where it tracks a root `pyproject.toml`, as `WORKFLOW.md` D1.2 states. Lint-only Python may sit beside the component it serves. Only a split by purpose alone, within one place, is forbidden, since the file name carries the purpose. One place means directories serving the same component, or serving none.
 
 This is packaged as the `python-codestyle` Skill at `.agents/skills/python-codestyle/SKILL.md` in the hub. That is not a repo-relative link, since the path is hub-local and not carried into every fleet repo. The summary above sketches the scope. Read the skill for the full rules and the profile-adaptation guidance.
-
-The rest of this section adapts that skill to this repo.
-
-This repo ships a **Home Assistant custom integration** (`custom_components/ptr727_purpleair/`), not an installable package or wheel. The dev environment is a `uv`-managed `.venv`, which `scripts/setup` builds with `uv venv` and `uv pip install` from `requirements*.txt`. There is no `uv.lock`, no build backend, and no `src/` layout. Deal in the actual integration tree and the `scripts/*` dev loop described below.
-
-Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `hassfest`, `HACS` (not `Hacs`), `NBGV`.
 
 ### Tests and Script Dependencies
 
@@ -173,35 +167,43 @@ Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `
 - **A module whose callers own the handler, such as a library, holds both signals around `Popen` and around a child's stop itself.** It saves each signal's Python handler and installs one that records the first signal. That one returns at once on any later signal, or when the frame it interrupted is its own. It starts or stops the child, then calls the saved handler with the recorded signal before it puts every saved handler back. A later signal then finds the hold, or a handler that has already recorded the first. That holds where the saved handlers share one record-first state, as the entry point's one handler does. That order leaves two windows, as the module swaps the hold in and as it puts the saved handlers back. In each, one signal can have the hold while the other has its saved handler. So there the hold calls the saved handler at once, with a first signal and the frame it interrupted. The saved handler's raise can then land in a put-back or between two. So can one from a pending signal, which `signal.signal` runs before its swap. So the module runs the put-backs a second time from a `finally`, which a record-first handler's single raise cannot cut short. A handler is put back only where the hold still stands. A put-back whose swap replaced something other than the hold, set by a handler `signal.signal` ran first, puts that back. So a change the saved handler made, such as ignoring a later SIGINT, stands. The saved handler's raise reaches a bound child, and replaces any error already unwinding, such as a startup error where `Popen` raised. A signal ignored or left to its default action has no Python handler, so the module does not hold it. Only the main thread runs a Python handler, so a call from any other thread holds nothing. A script that owns its handler may take this route around `Popen` instead of having that handler record the signal.
 - **The rename over persistent state uses `os.replace`.** `os.rename` and `Path.rename` fail on Windows when the target exists.
 
-### Toolchain
+### Python in This Repository
+
+The text above is the fleet's. The carried [`python-codestyle` Skill][python-skill] holds the full rules, with a [code style reference][python-code-style] and a [testing reference][python-testing]. The subsections below hold only this repository's own facts, settings, and additions.
+
+This repository ships a **Home Assistant custom integration** (`custom_components/ptr727_purpleair/`), not an installable package or wheel. In the Skill's terms, the repository root is a build-profile directory in the pip form. The dev environment is a `uv`-managed `.venv`, which `scripts/setup` builds with `uv venv` and `uv pip install` from `requirements*.txt`. There is no `uv.lock`, no build backend, and no `src/` layout. So use the `scripts/*` dev loop below in place of the Skill's commands.
+
+Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `hassfest`, `HACS` (not `Hacs`), `NBGV`.
+
+#### Toolchain
 
 | Tool | Role | Config |
 |---|---|---|
-| [uv](https://docs.astral.sh/uv/) | dependency install into the `.venv`, locally and in CI | `requirements.txt`, `requirements-test.txt` |
-| [ruff](https://docs.astral.sh/ruff/) | lint + format + import sort | `.ruff.toml` (repo root) |
-| [mypy](https://mypy-lang.org/) | strict type gate | `[tool.mypy]` in `pyproject.toml` (`strict`, `follow_imports = "silent"`, `platform = "linux"`) |
-| [pyright](https://microsoft.github.io/pyright/) | type checker | `pyrightconfig.json` |
-| [pytest](https://docs.pytest.org/) | test runner + branch coverage | `[tool.pytest.ini_options]` in `pyproject.toml` |
+| uv | dependency install into the `.venv`, locally and in CI | `requirements.txt`, `requirements-test.txt` |
+| ruff | lint, format, and import sort | `.ruff.toml` |
+| mypy | strict type gate | `[tool.mypy]` in `pyproject.toml` (`strict`, `follow_imports = "silent"`, `platform = "linux"`) |
+| pyright | strict type gate | `pyrightconfig.json` (`typeCheckingMode: strict`, `pythonPlatform: Linux`) |
+| pytest | test runner and branch coverage | `[tool.pytest.ini_options]` in `pyproject.toml` |
 
-Two type checkers run, and **both are gates**. A strict `mypy` run over `custom_components/ptr727_purpleair/` is required by the platinum quality-scale `strict-typing` rule, and this repository runs it over `tests/` too. Its scope and strictness live in `pyproject.toml`'s `[tool.mypy]` section, so `scripts/lint` and the `pre-commit` hook run a bare `mypy`. `pyright` runs directly, configured by `pyrightconfig.json` at `typeCheckingMode: strict`. It is also the engine behind VS Code's **Pylance** extension, so the in-editor and CI experience stay in sync. Both run in `scripts/lint` and in CI.
+Two type checkers run, and **both are gates**. Both cover `custom_components/ptr727_purpleair/` and `tests/`, both run in `scripts/lint` and in CI, and both must be clean. The platinum quality-scale `strict-typing` rule requires the strict `mypy` run over the integration, and this repository runs it over `tests/` too. The scope and strictness of each live in its config file, so `scripts/lint` runs a bare `mypy` and a bare `pyright`.
 
-### Local Development Loop
+#### Local Development Loop
 
-Development targets **Linux only**: native Linux, WSL2, or the devcontainer. Home Assistant Core doesn't run on Windows natively, so there is no Windows-native dev path, and these `scripts/*` are bash. See [OPERATIONS.md](OPERATIONS.md#supported-platforms).
+Development targets **Linux only**: native Linux, WSL2, or the devcontainer. Home Assistant Core does not run natively on Windows, so there is no Windows-native dev path, and these `scripts/*` are Bash. See [OPERATIONS.md "Supported Platforms"][operations-supported-platforms].
 
-The dev loop is a set of bash scripts under `scripts/`, run from the repo root:
+Run the dev loop from the repository root:
 
 ```sh
-scripts/setup       # uv venv + uv pip install requirements*.txt (and editable aiopurpleair)
-scripts/fix         # ruff format . && ruff check . --fix   (apply auto-fixes)
-scripts/lint        # verify-only: ruff format --check, ruff check, mypy --strict, pyright
-pytest              # run tests (after scripts/setup, in the uv .venv)
+scripts/setup       # uv venv and uv pip install of requirements*.txt, with an editable aiopurpleair
+scripts/fix         # apply auto-fixes: ruff format ., then ruff check . --fix
+scripts/lint        # verify only: ruff format . --check, ruff check ., mypy, pyright
+.venv/bin/pytest    # run the tests
 scripts/develop     # launch Home Assistant against ./config with the integration loaded
 ```
 
-The Python clean-compile (see [Clean-Compile Verification](#clean-compile-verification)) is exactly what `scripts/lint` runs: `ruff format . --check` + `ruff check .` + `mypy` + `pyright`. Run it (plus `pytest`) before committing. These commands are also wired as VS Code tasks (`Fix:`, `Lint:`, `Test:`, `Develop:`) in [`.vscode/tasks.json`](./.vscode/tasks.json) for convenience. CI runs the same checks as the authoritative backstop. A `pre-commit` hook runs the four checks on every commit, from [`.pre-commit-config.yaml`][pre-commit-config], and `scripts/setup` enables it. The hook does not run `pytest`, so the suite still runs by hand before a push, per [OPERATIONS.md][operations-local-verification].
+The Python clean-compile (see [Clean-Compile Verification](#clean-compile-verification)) is exactly what `scripts/lint` runs. Run it, plus `pytest`, before committing. These commands are also VS Code tasks (`Setup:`, `Fix:`, `Lint:`, `Test:`, `Develop:`) in [`.vscode/tasks.json`][vscode-tasks].
 
-### Layout
+#### Layout
 
 The integration lives under `custom_components/ptr727_purpleair/`, and Home Assistant loads it from there. It is never built into a wheel. This is the Home Assistant integration layout:
 
@@ -218,58 +220,57 @@ custom_components/ptr727_purpleair/
     py.typed
     quality_scale.yaml
     strings.json / translations/ / icons.json
+    brand/
 tests/
     conftest.py
     components/ptr727_purpleair/
         test_<module>.py
-        conftest.py
+        conftest.py / const.py / helpers.py
         fixtures/ / snapshots/
+    scripts/
+        test_<script>.py
 ```
-
-### Code Style
-
-The general rules are in the `python-codestyle` Skill's [code style reference][python-code-style]. It covers formatting and linting, comments, docstrings, type hints, naming, imports, and patterns to avoid. The subsections below hold this repository's own settings and additions.
 
 #### Formatting and Linting
 
-- **`ruff format` is authoritative.** Don't argue with the formatter; if it reformats your code, that's the final form. Configure (target version, formatter behavior) in `.ruff.toml`, not via inline `# fmt:` directives.
-- **Run `scripts/fix` (`ruff format .` + `ruff check . --fix`) before committing.** Most ruff lint rules have safe autofixes; let the tool handle them. The configured rule families are listed under `[lint]` `select` in `.ruff.toml`. Add new rule families project-wide rather than scattering inline `# noqa` markers.
-- **`# noqa` is a last resort.** When you must use one, scope it narrowly (`# noqa: E501`, not bare `# noqa`) and add a short comment on the same line explaining why. False-positive patterns that recur across the codebase belong in `[lint]` `ignore` or `[lint.per-file-ignores]` in `.ruff.toml`, with a comment. Porting an existing codebase is not a license to add `ignore` / `per-file-ignores` blocks to mute newly surfaced lint - fix it (see [Analyzer Diagnostics and Suppressions](#analyzer-diagnostics-and-suppressions)).
+- **The ruff configuration is `.ruff.toml`, not `pyproject.toml`.** Where the Skill names `[tool.ruff]`, `[tool.ruff.lint]`, or `[tool.ruff.lint.per-file-ignores]`, use the top level, `[lint]`, or `[lint.per-file-ignores]` of that file.
+- **Run `scripts/fix` before committing.** It runs `ruff format .` and `ruff check . --fix`.
 
 #### Type Hints
 
-- **Everything is typed.** `mypy --strict` is a CI gate (the platinum `strict-typing` rule), and `pyright` runs alongside it at `typeCheckingMode: strict` (see `pyrightconfig.json`). Both cover `custom_components/ptr727_purpleair/` and `tests/`, and both must be clean.
-- **Pyright framework warts get a narrow, explained ignore.** A Home Assistant typing wart takes a narrow `# pyright: ignore[<rule>]` with a why-comment, never a disabled rule. One example is `Entity.*`, declared as `cached_property` while `CoordinatorEntity` re-declares them as plain `@property`. `DataUpdateCoordinator.data` needs no ignore: read it through `coordinator_data()` in [`coordinator.py`](./custom_components/ptr727_purpleair/coordinator.py), which types the `None` before the first refresh. Prefer a published type or stub package, then a thin typed wrapper where an upstream symbol repeats, then a per-line ignore naming that symbol. Fix anything in our own code, write no local stubs, and never switch a rule off for a file or the project. Tests reach untyped upstream code through [`tests/components/ptr727_purpleair/helpers.py`](./tests/components/ptr727_purpleair/helpers.py). `reportUnnecessaryTypeIgnoreComment` fails a stale ignore. `pyrightconfig.json` escalates `reportUnnecessaryComparison` and `reportIncompatibleVariableOverride` to errors.
-- **`Final` annotation form.** Declare module-level constants with `Final`, never a plain assignment. Use `FOO: Final[<type>] = <value>` when the type is broader than the value, such as `API_KEY: Final[str] = "placeholder-key"` or `THRESHOLD: Final[timedelta] = timedelta(...)`, which is the form for production constants and most test fixtures. Use bare `FOO: Final = "<value>"` **only** when the constant is a TypedDict key and pyright's structural match needs the literal type preserved, such as `context={CONF_SOURCE: CONF_SOURCE_USER}` against Home Assistant's `ConfigFlowContext`, since `Final[str]` widens to `str` and breaks that match. Document the bare form with a comment so a later cleanup does not "fix" it. Never write `FOO: Final[Literal["x"]] = "x"`, which ruff PYI064 flags as redundant.
-- **First-party code is fixed, never excepted, mypy findings included.** A new port doesn't change that. A third-party library with missing or partial types takes its own types or a stub package first, then a thin typed wrapper. A one-off takes a per-line `# type: ignore[<code>]  # <reason>`, or `# pyright: ignore[<rule>]  # <reason>` for pyright. A line both checkers report carries both comments, mypy's first. A recurring mypy false positive never goes into `pyproject.toml`. The one config entry allowed is mypy's `ignore_missing_imports` for a named untyped module (see [Analyzer Diagnostics and Suppressions](#analyzer-diagnostics-and-suppressions)). The `follow_untyped_imports` override for `pytest_homeassistant` is no exception. It makes mypy read that package's own annotations, so tests are checked against them.
+- **A Home Assistant typing wart takes a narrow ignore that names the upstream symbol.** It is a `# pyright: ignore[<rule>]  # <reason>` on the line, never a rule switched off for a file or the project. One example is `Entity.*`, declared as `cached_property`, while `CoordinatorEntity` re-declares them as plain `@property`.
+- **`DataUpdateCoordinator.data` needs no ignore.** Read it through `coordinator_data()` in [`coordinator.py`][coordinator], which types the `None` before the first refresh.
+- **Write no local stubs.** This is stricter than the Skill, which allows one for a small untyped library.
+- **Tests reach untyped upstream code through [`helpers.py`][test-helpers].**
+- **`pyrightconfig.json` sets `reportUnnecessaryComparison` and `reportIncompatibleVariableOverride` to `"error"` by name.**
+- **The `follow_untyped_imports` override for `pytest_homeassistant` in `[tool.mypy]` is not a suppression.** It makes mypy read that package's own annotations, so tests are checked against them. The one suppressing entry the Skill allows stays mypy's `ignore_missing_imports` for a named untyped module.
+- **Declare module-level constants with `Final`, never a plain assignment.** Three forms exist:
+  - Use `FOO: Final[<type>] = <value>` when the type is broader than the value. Examples are `API_KEY: Final[str] = "placeholder-key"` and `THRESHOLD: Final[timedelta] = timedelta(...)`. This is the form for production constants and most test fixtures.
+  - Use bare `FOO: Final = "<value>"` **only** when the constant is a TypedDict key and pyright's structural match needs the literal type. An example is `context={CONF_SOURCE: CONF_SOURCE_USER}` against Home Assistant's `ConfigFlowContext`, where `Final[str]` widens to `str` and breaks the match. Document the bare form with a comment so a later cleanup does not "fix" it.
+  - Never write `FOO: Final[Literal["x"]] = "x"`, which ruff PYI064 flags as redundant.
 
 #### Imports
 
-- **Let ruff sort imports.** `[lint]` `select` in `.ruff.toml` includes the `I` rule family (isort-equivalent), with Home Assistant's import conventions (`[lint.isort]`: `force-sort-within-sections`, `known-first-party = ["custom_components", "homeassistant", "tests"]`). Don't hand-sort.
-- Standard library first, then third-party, then first-party (the integration and `homeassistant`), separated per the configured isort sections - ruff enforces this automatically.
+- **`.ruff.toml` `[lint.isort]` sets Home Assistant's import conventions.** Those are `force-sort-within-sections` and `known-first-party = ["custom_components", "homeassistant", "tests"]`. So `homeassistant` sorts with the integration as first-party, after the third-party packages.
 
 #### Patterns to Avoid
 
-- **Don't repeat a dict-key string literal.** When the same literal is a dict key in more than one place, such as `flow["handler"]` or `result["type"]`, promote it to a named constant. Reuse Home Assistant's canonical constants where they exist, such as `SOURCE_REAUTH` from `homeassistant.config_entries`. Production constants live in [`const.py`](./custom_components/ptr727_purpleair/const.py) and test-only ones in [`tests/components/ptr727_purpleair/const.py`](./tests/components/ptr727_purpleair/const.py).
-- **Don't diverge from an established codebase pattern for a local improvement.** Before adopting a reviewer-suggested pattern in one file, sweep the codebase for the same construct. Where a convention already exists at several sites, match it, and adopt the new form only by migrating every site in the same pull request. A "better" idiom in one spot that creates a third style beside two existing ones is worse than the local imperfection.
+- **Don't repeat a dict-key string literal.** When the same literal is a dict key in more than one place, such as `flow["handler"]` or `result["type"]`, promote it to a named constant. Reuse Home Assistant's canonical constants where they exist, such as `SOURCE_REAUTH` from `homeassistant.config_entries`. Production constants live in [`const.py`][const] and test-only ones in [`tests/components/ptr727_purpleair/const.py`][test-const].
+- **Don't diverge from an established codebase pattern for a local improvement.** Before adopting a reviewer-suggested pattern in one file, sweep the codebase for the same construct. Where a convention already exists at several sites, match it. Adopt the new form only by migrating every site in the same pull request. A "better" idiom in one spot that creates a third style beside two existing ones is worse than the local imperfection.
 
-### Tests
+#### Tests
 
-The general rules are in the `python-codestyle` Skill's [testing reference][python-testing]. The bullets below are this repository's own.
+- **`pyproject.toml` `[tool.pytest.ini_options]` configures `pytest`**, with `asyncio_mode = "auto"` and `testpaths = ["tests"]`. Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`. Tests build on `pytest-homeassistant`.
+- **Integration tests live under `tests/components/ptr727_purpleair/`.** The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
 
-- `pytest` with the configuration in `pyproject.toml` `[tool.pytest.ini_options]` (`asyncio_mode = "auto"`, `testpaths = ["tests"]`). Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`, then invoke `pytest`. Tests build on `pytest-homeassistant`.
-- Tests live under `tests/components/ptr727_purpleair/`, one test file per module under test, named `test_<module>.py`. The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
+#### Versioning
 
-### Versioning
+The integration's shipped version lives in `custom_components/ptr727_purpleair/manifest.json`. The checked-in value is the all-zero placeholder version, so do not hand-edit it. At build time NBGV computes the real version from `version.json`. That is the `major.minor` floor plus git height, adjusted by `versionHeightOffset`. The build **stamps `manifest.json` on the runner only**, with no commit, no `_version.py`, and no `hatch-vcs`. See [WORKFLOW.md](./WORKFLOW.md) for the full version model.
 
-The integration's shipped version lives in `custom_components/ptr727_purpleair/manifest.json`. The checked-in value is the all-zero placeholder version. At build time NBGV computes the real version from `version.json`. That is the `major.minor` floor plus git height, adjusted by `versionHeightOffset`. The build **stamps `manifest.json` on the runner only**, with no commit, no `_version.py`, and no `hatch-vcs`. See [WORKFLOW.md](./WORKFLOW.md) for the full version model. Don't hand-edit the placeholder.
+#### Linter Cleanliness
 
-### Linter Cleanliness
-
-The general checks before a push or a pull request are in the `python-codestyle` Skill, under "Linter cleanliness". This repository adds the following:
-
-- The `pre-commit` hook runs the four `scripts/lint` linters plus the prose and line-ending gates on every commit. `pytest` and the Docs lint set still run by hand before a push, per [`OPERATIONS.md`][operations] "Local Verification".
-- CI runs the same checks as `scripts/lint` (`ruff format --check` + `ruff check` + `mypy --strict` + `pyright`) plus `pytest`, as separate workflow steps (not by invoking the script) - the authoritative gate.
+- **The `pre-commit` hook runs the four `scripts/lint` checks plus the prose and line-ending gates on every commit.** Its configuration is [`.pre-commit-config.yaml`][pre-commit-config], and `scripts/setup` enables it in the base clone. `pytest` and the other lint checks still run by hand before a push, per [OPERATIONS.md "Local Verification"][operations-local-verification].
+- **CI is the authoritative gate.** It runs the same four checks as `scripts/lint`, plus `pytest`, as separate workflow steps rather than by invoking the script.
 
 ## Shell
 
@@ -299,14 +300,21 @@ The check is clean when `Invoke-ScriptAnalyzer -Path ([WildcardPattern]::Escape(
 
 <!-- Repo -->
 
-[governance]: ./GOVERNANCE.md
-[operations]: ./OPERATIONS.md
-[operations-local-verification]: ./OPERATIONS.md#local-verification
+[const]: ./custom_components/ptr727_purpleair/const.py
+[coordinator]: ./custom_components/ptr727_purpleair/coordinator.py
 [governance-verification-discipline]: ./GOVERNANCE.md#verification-discipline
+[governance]: ./GOVERNANCE.md
+[operations-local-verification]: ./OPERATIONS.md#local-verification
+[operations-supported-platforms]: ./OPERATIONS.md#supported-platforms
+[operations]: ./OPERATIONS.md
 [pre-commit-config]: ./.pre-commit-config.yaml
 [python-code-style]: ./.github/skills/python-codestyle/references/code-style.md
+[python-skill]: ./.github/skills/python-codestyle/SKILL.md
 [python-testing]: ./.github/skills/python-codestyle/references/testing.md
 [root]: ./.editorconfig
+[test-const]: ./tests/components/ptr727_purpleair/const.py
+[test-helpers]: ./tests/components/ptr727_purpleair/helpers.py
+[vscode-tasks]: ./.vscode/tasks.json
 
 <!-- External -->
 
