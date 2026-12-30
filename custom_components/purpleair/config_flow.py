@@ -120,8 +120,6 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
         # Count every existing entry, not just loaded ones - a disabled or
         # ignored prior entry still occupies the default ``PurpleAir`` title,
         # so the new entry needs a numbered suffix to avoid colliding with it.
-        # Mirrors the include_disabled/include_ignore pattern in
-        # ``async_migrate_integration``.
         config_list = self.hass.config_entries.async_entries(
             domain=DOMAIN, include_disabled=True, include_ignore=True
         )
@@ -743,9 +741,8 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Reconfigure an existing subentry's Read Key.
 
-        Common case: a subentry migrated from the built-in HA integration
-        (which had no per-sensor Read Key support) needs a Read Key added
-        for free queries on the user's own sensor.
+        Common case: a sensor added without a Read Key needs one for free
+        queries on the user's own sensor.
         """
         subentry = self._get_reconfigure_subentry()
         entry = self._get_entry()

@@ -193,7 +193,7 @@ Each of these bit this repository at least once. Multi-line `if:` conditions and
 
 ### Documentation Rules
 
-- **The abandoned upstream core pull request is mentioned only in the README's Credits section.** Describe a limitation in terms of what would resolve it, such as "until the built-in integration adopts schema v2", rather than by pointing at the abandoned pull request, since scattered references would each need updating.
+- **The abandoned upstream core pull request is mentioned only in the README's Credits section.** Describe a limitation by what would resolve it, never by pointing at that pull request. Scattered references would each need updating.
 - **Quantitative claims in [`README.md`](./README.md)**, such as percentages, counts, and timings, are verified against current code or a reproducible measurement before being added or carried forward. Where a claim depends on a source constant, such as `STATIC_DEVICE_FIELDS`, `UPDATE_INTERVAL`, or the default-enabled entity set, add a one-line comment at that constant saying the README depends on it, so a refactor updates both.
 
 ### Commit Trailers

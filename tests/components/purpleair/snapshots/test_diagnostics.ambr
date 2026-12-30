@@ -199,7 +199,7 @@
       ]),
       'title': '**REDACTED**',
       'unique_id': '**REDACTED**',
-      'version': 2,
+      'version': 1,
     }),
     'organization_coordinator': dict({
       'last_update_success': True,

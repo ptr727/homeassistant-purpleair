@@ -196,10 +196,6 @@
     }
   },
   "issues": {
-    "legacy_migration_no_sensors": {
-      "title": "No sensors configured for {title}",
-      "description": "The PurpleAir integration migrated a legacy config entry that had no sensors configured. Remove the entry or add a sensor to it to silence this warning."
-    },
     "low_api_points": {
       "title": "PurpleAir API points are running low",
       "description": "Only {remaining} API points remain at a consumption rate of {rate} points/day (about {days_left} days left). Buy more points on the PurpleAir Developer dashboard ({purchase_url}) to avoid the integration failing once the balance hits zero."
