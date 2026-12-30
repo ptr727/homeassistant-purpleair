@@ -727,11 +727,7 @@ async def test_health_entities_stay_available_for_unhealthy_sensor(
     api.sensors.async_get_sensors = AsyncMock(
         return_value=_response_with(
             get_sensors_response,
-            **{
-                "channel_flags": ChannelFlag.A_DOWNGRADED,
-                "data_timestamp_utc": None,
-                **update,
-            },
+            **{"channel_flags": ChannelFlag.A_DOWNGRADED, **update},
         )
     )
     caplog.set_level(logging.INFO, logger="custom_components.ptr727_purpleair")
