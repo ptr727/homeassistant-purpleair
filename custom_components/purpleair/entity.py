@@ -75,10 +75,10 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             manufacturer=MANUFACTURER,
         )
         if sensor is not None:
-            device_info["hw_version"] = sensor.hardware
-            device_info["model"] = sensor.model
-            device_info["name"] = sensor.name
-            device_info["sw_version"] = sensor.firmware_version
+            device_info.hw_version = sensor.hardware
+            device_info.model = sensor.model
+            device_info.name = sensor.name
+            device_info.sw_version = sensor.firmware_version
         self._attr_device_info = device_info
 
     @callback

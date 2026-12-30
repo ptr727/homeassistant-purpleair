@@ -45,15 +45,11 @@ updates:
       interval: "daily"
     ignore:
       # Home Assistant version is owned by check-ha-version.yml (from
-      # pytest-homeassistant-custom-component on PyPI) and by hacs.json's
+      # pytest-homeassistant on PyPI) and by hacs.json's
       # `homeassistant` field - not Dependabot.
       - dependency-name: "homeassistant"
-      # pytest-homeassistant-custom-component pins a specific HA version, so it
-      # moves in lockstep with .github/ha-test-versions.json via check-ha-version.yml.
-      - dependency-name: "pytest-homeassistant-custom-component"
-      # pytest-homeassistant-custom-component also pins pytest-cov, so widening
-      # this constraint independently can break resolution.
-      - dependency-name: "pytest-cov"
+      # Each pytest-homeassistant release pins one Home Assistant version, so check-ha-version.yml moves the two together.
+      - dependency-name: "pytest-homeassistant"
 
   - package-ecosystem: "pip"
     directory: "/"
@@ -62,12 +58,8 @@ updates:
       interval: "daily"
     ignore:
       # Home Assistant version is owned by check-ha-version.yml (from
-      # pytest-homeassistant-custom-component on PyPI) and by hacs.json's
+      # pytest-homeassistant on PyPI) and by hacs.json's
       # `homeassistant` field - not Dependabot.
       - dependency-name: "homeassistant"
-      # pytest-homeassistant-custom-component pins a specific HA version, so it
-      # moves in lockstep with .github/ha-test-versions.json via check-ha-version.yml.
-      - dependency-name: "pytest-homeassistant-custom-component"
-      # pytest-homeassistant-custom-component also pins pytest-cov, so widening
-      # this constraint independently can break resolution.
-      - dependency-name: "pytest-cov"
+      # Each pytest-homeassistant release pins one Home Assistant version, so check-ha-version.yml moves the two together.
+      - dependency-name: "pytest-homeassistant"

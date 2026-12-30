@@ -7,7 +7,7 @@ description: Install one HA test matrix leg's Home Assistant and aiopurpleair ov
 
 inputs:
   leg:
-    description: The matrix leg as a JSON object, with ha-version, pytest-hacc-version, and aiopurpleair set to minimum or pin.
+    description: The matrix leg as a JSON object, with ha-version, and aiopurpleair set to minimum or pin.
     required: true
   directories:
     description: The resolved Python projects, one '<kind><TAB><directory>' line each. Only the root pip project is supported.
@@ -38,17 +38,12 @@ runs:
       run: |
         set -Eeuo pipefail
         ha=$(jq -er '."ha-version"' <<<"$LEG")
-        hacc=$(jq -er '."pytest-hacc-version"' <<<"$LEG")
-        uv pip install --python .venv/bin/python \
-          "homeassistant==$ha" \
-          "pytest-homeassistant-custom-component==$hacc"
+        uv pip install --python .venv/bin/python "homeassistant==$ha" "pytest-homeassistant==$ha"
         # The constraints file must match the installed Home Assistant, since another version's file gives uv no solution.
         # So the leg installs once to provide that file, and again under it.
         constraints=$(.venv/bin/python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
-        uv pip install --python .venv/bin/python --constraint "$constraints" \
-          "homeassistant==$ha" \
-          "pytest-homeassistant-custom-component==$hacc"
-        echo "Testing Home Assistant $ha with pytest-homeassistant-custom-component $hacc"
+        uv pip install --python .venv/bin/python --constraint "$constraints" "homeassistant==$ha" "pytest-homeassistant==$ha"
+        echo "Testing Home Assistant $ha"
 
     # HA keeps an installed library while it satisfies the manifest's >= minimum.
     # A venv install can therefore stay on an old release across HA updates.

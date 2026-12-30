@@ -83,7 +83,7 @@ async def test_sensor_snapshot(
         er.async_entries_for_config_entry(entity_registry, config_entry.entry_id)
     ):
         if entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
-            entity_registry.async_update_entity(entry.entity_id, disabled_by=None)
+            entity_registry.async_update_entity(entry.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
     await snapshot_platform(hass, entity_registry, snapshot, config_entry.entry_id)
@@ -219,7 +219,7 @@ async def test_voc_entity_created_for_voc_hardware(
         "sensor.test_sensor_volatile_organic_compounds_iaq"
     )
     assert entry is not None
-    entity_registry.async_update_entity(entry.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(entry.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
     state = hass.states.get(entry.entity_id)
@@ -288,7 +288,7 @@ async def test_voc_entity_preserved_on_upgrade_for_no_voc_hardware(
     contract that the gate's existing-registry bypass preserves the row's
     ``disabled_by`` value verbatim and keeps a live entity behind enabled rows.
     """
-    pre_seeded = entity_registry.async_get_or_create(
+    pre_seeded = entity_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         DOMAIN,
         f"{TEST_SENSOR_INDEX2}-voc",
@@ -375,7 +375,7 @@ async def test_voc_entity_can_be_enabled_after_upgrade_on_no_voc_hardware(
     anyway. Without that, re-enabling the row post-upgrade would leave it
     orphaned with no live state.
     """
-    pre_seeded = entity_registry.async_get_or_create(
+    pre_seeded = entity_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         DOMAIN,
         f"{TEST_SENSOR_INDEX2}-voc",
@@ -389,7 +389,7 @@ async def test_voc_entity_can_be_enabled_after_upgrade_on_no_voc_hardware(
     # Initially disabled -> no state.
     assert hass.states.get(pre_seeded.entity_id) is None
     # User clears disabled_by; reload picks up the now-enabled entity.
-    entity_registry.async_update_entity(pre_seeded.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(pre_seeded.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(pre_seeded.entity_id) is not None

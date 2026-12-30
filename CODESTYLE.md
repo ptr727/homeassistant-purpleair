@@ -257,7 +257,7 @@ The general rules are in the `python-codestyle` Skill's [code style reference][p
 
 The general rules are in the `python-codestyle` Skill's [testing reference][python-testing]. The bullets below are this repository's own.
 
-- `pytest` with the configuration in `pyproject.toml` `[tool.pytest.ini_options]` (`asyncio_mode = "auto"`, `testpaths = ["tests"]`). Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`, then invoke `pytest`. Tests build on `pytest-homeassistant-custom-component`.
+- `pytest` with the configuration in `pyproject.toml` `[tool.pytest.ini_options]` (`asyncio_mode = "auto"`, `testpaths = ["tests"]`). Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`, then invoke `pytest`. Tests build on `pytest-homeassistant`.
 - Tests live under `tests/components/purpleair/`, one test file per module under test, named `test_<module>.py`. The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
 
 ### Versioning

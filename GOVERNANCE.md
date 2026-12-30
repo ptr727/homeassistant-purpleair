@@ -330,7 +330,7 @@ Every repo's GitHub repository details (the About panel) follow a fixed conventi
 - [`OPERATIONS.md`](./OPERATIONS.md): this repo's own runbooks, verification procedures, and local rule extensions. Anything this repo knows that the fleet does not lives here rather than in a carried file.
 - [`DEVCONTAINER.md`](./DEVCONTAINER.md): the devcontainer dev loop, debugging, and host prerequisites.
 - [`custom_components/purpleair/`](./custom_components/purpleair/): the integration itself, loaded by Home Assistant from that path and never built into a wheel. [`manifest.json`](./custom_components/purpleair/manifest.json) carries a placeholder `version` the release build stamps. [`CODESTYLE.md`](./CODESTYLE.md) "Layout" lists the modules.
-- [`tests/`](./tests/): the `pytest-homeassistant-custom-component` suite under `tests/components/purpleair/`, with its fixtures and syrupy snapshots.
+- [`tests/`](./tests/): the `pytest-homeassistant` suite under `tests/components/purpleair/`, with its fixtures and syrupy snapshots.
 - [`scripts/`](./scripts/): this repo's own bash dev loop (`setup`, `fix`, `lint`, `develop`, `init-config`). Distinct from the hub's `scripts/`, which is hub-hosted and reached rather than carried, per "Hub-Hosted Tooling".
 - `config/`: the local Home Assistant configuration `scripts/init-config` seeds for `scripts/develop`. Gitignored and never committed.
 - `aiopurpleair/`: the editable client-library checkout `scripts/setup` clones. Gitignored and never committed.

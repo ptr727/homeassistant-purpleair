@@ -38,7 +38,7 @@ async def test_options_update_reloads_entry(
     """Changing options fires the update listener and reloads the entry."""
     assert config_entry.state is ConfigEntryState.LOADED
 
-    hass.config_entries.async_update_entry(
+    hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         config_entry, options={CONF_SHOW_ON_MAP: False}
     )
     await hass.async_block_till_done()
@@ -71,7 +71,7 @@ async def test_remove_config_entry_device_allows_stale_sensor(
 ) -> None:
     """A device whose sensor index is no longer configured can be removed."""
     # Craft a device for a sensor index that is not in any subentry.
-    stale = device_registry.async_get_or_create(
+    stale = device_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         config_entry_id=config_entry.entry_id,
         identifiers={(DOMAIN, "999999")},
     )
@@ -84,7 +84,7 @@ def _add_entity(
     unique_id: str,
     disabled_by: er.RegistryEntryDisabler | None,
 ):
-    return er.async_get(hass).async_get_or_create(
+    return er.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         DOMAIN,
         unique_id,

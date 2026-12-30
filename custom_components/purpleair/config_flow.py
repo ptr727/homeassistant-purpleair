@@ -358,7 +358,7 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
         # HA 2026.12 drops async_update_reload_and_abort() for entries with a listener.
         # The update listener reloads the entry on any change.
         # Reload here if nothing changed or a failed setup never added the listener.
-        changed = self.hass.config_entries.async_update_entry(
+        changed = self.hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
             entry,
             data={**entry.data, CONF_API_KEY: self._flow_data[CONF_API_KEY]},
             unique_id=self._flow_data[CONF_API_KEY],
@@ -786,7 +786,7 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
         # entry with a listener. Reload explicitly when the listener will
         # not, so the entry reloads exactly once either way: nothing changed,
         # or the entry's setup failed before it registered the listener.
-        changed = self.hass.config_entries.async_update_subentry(
+        changed = self.hass.config_entries.async_update_subentry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
             entry, subentry, data=data
         )
         if not changed or not entry.update_listeners:
