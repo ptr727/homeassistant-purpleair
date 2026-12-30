@@ -43,14 +43,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PurpleAirConfigEntry) ->
 
     await sensors_coordinator.async_setup()
     await sensors_coordinator.async_config_entry_first_refresh()
-    # Best-effort: the organization endpoint backs only diagnostic-only
-    # sensors and the low-points repair issue. A failure here must not abort
-    # config-entry setup - `async_config_entry_first_refresh` raises
-    # ConfigEntryNotReady on transient failures, so use `async_refresh`
-    # instead, which records the failure on the coordinator and lets the
-    # next 24 h cycle retry. Auth errors still propagate via the coordinator's
-    # `_async_update_data` and trigger reauth on the next attempt.
+    # The organization data backs only diagnostics and a repair issue, so its failure must not abort setup.
+    # Unlike `async_config_entry_first_refresh`, `async_refresh` records a failure and leaves the retry to the next cycle.
     await organization_coordinator.async_refresh()
+    # A coordinator polls only while something listens, and the low-points check must run with both sensors disabled.
+    entry.async_on_unload(organization_coordinator.async_add_listener(lambda: None))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -89,18 +86,13 @@ async def async_remove_config_entry_device(
 def _async_reconcile_entity_defaults(hass: HomeAssistant) -> None:
     """Re-enable entities whose description default flipped from False to True.
 
-    HA's `entity_registry_enabled_default` only takes effect at first
-    registration; existing registry entries keep their original `disabled_by`
-    state. When the integration later raises an entity from disabled-by-default
-    to enabled-by-default, users on pre-existing installs would still see it
-    disabled - and with no in-product hint that they should re-enable it.
+    HA applies `entity_registry_enabled_default` only at first registration.
+    When a later version turns an entity on by default, existing installs
+    would keep it disabled, with no hint to enable it.
 
-    This pass runs once per HA startup (cheap registry scan), and only ever
-    *enables* - entries with `disabled_by=USER` (user explicitly disabled) and
-    `disabled_by=None` (already enabled) are left untouched. The asymmetry is
-    deliberate: silently disabling a user's enabled entity would be invasive,
-    while re-enabling something the integration originally disabled and now
-    wants on by default just delivers the new default.
+    This pass runs once per HA startup and only ever *enables*. It skips
+    entries with `disabled_by=USER`, because the user chose that. It also
+    never disables an entity, because the user may rely on it.
     """
     # Local import: ``.sensor`` indirectly imports from this module.
     from .sensor import DESCRIPTIONS_BY_KEY, ORGANIZATION_DESCRIPTIONS_BY_KEY  # noqa: PLC0415
@@ -119,9 +111,7 @@ def _async_reconcile_entity_defaults(hass: HomeAssistant) -> None:
                     entity_entry.disabled_by,
                 )
                 continue
-            # Per-sensor unique IDs are `{sensor_index}-{key}`; org-level are
-            # `{entry_id}-organization-{key}`. Splitting on the rightmost `-`
-            # yields the description key in both cases.
+            # Unique IDs are `{sensor_index}-{key}` or `{entry_id}-organization-{key}`, so the key follows the last `-`.
             key = entity_entry.unique_id.rsplit("-", 1)[-1]
             description = DESCRIPTIONS_BY_KEY.get(
                 key
