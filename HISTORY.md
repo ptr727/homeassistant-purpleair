@@ -4,11 +4,25 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
 
 ## Release History
 
+- **Version 2.0**:
+  - **Breaking**: the integration domain is `ptr727_purpleair` instead of `purpleair`. The community store accepts only domains that Home Assistant itself does not use.
+    - Version 2.0 does not take over a version 1.0 install. Remove version 1.0, then add your API key and sensors again, see [Move From Version 1.0](./README.md#move-from-version-10).
+    - Version 1.0 does not load with version 2.0 of the library. A new install of version 1.0 gets that library, and so does Home Assistant OS or a container when you update Home Assistant Core. The move steps cover that case.
+    - Most default entity IDs stay the same, so automations and dashboards that use them keep working. Custom entity IDs, names, and areas have to be set again.
+    - Check the entity IDs of the organization and VOC sensors if version 1.0 took over your settings from the built-in integration. Those can change.
+    - The built-in integration can fail to load after the move, because replacing version 1.0 of the library removes files it needs. The README says how to repair it.
+  - **Breaking**: settings are not imported from the built-in integration. Version 1.0 took over its entry, and version 2.0 never reads or changes its entries, devices, or entities.
+  - Runs beside Home Assistant's built-in PurpleAir integration. Version 1.0 replaced it. The [README](./README.md) compares the two.
+  - **Breaking**: Home Assistant 2026.11 is the minimum version. It is the first release with the Marketplace.
+  - Requires `ptr727-aiopurpleair` 2.0, whose import package is `ptr727_aiopurpleair`. Version 1.0 of the library used the same folder as the `aiopurpleair` library of the built-in integration, so only one of them could work.
+  - The logger is `custom_components.ptr727_purpleair`, and the release file is `ptr727_purpleair.zip`. Update any `logger:` setting that names the old one.
+  - The README covers requirements, every entity, known limitations, troubleshooting, and removal.
+
 - **Version 1.0**:
   - Requires Home Assistant 2026.10.0 or newer.
   - New services use the PurpleAir organization name as their service title (e.g. *Acme Corp* instead of *PurpleAir* / *PurpleAir (1)*) so multi-key installs stay legible at a glance. Falls back to the numbered default when the organization lookup is unavailable.
   - Private sensor support via per-sensor read keys (free API points when querying your own sensors).
-  - Subentry layout - one subentry per sensor; automatic v1 -> v2 migration from the built-in integration preserving entity IDs, devices, and long-term-statistics history.
+  - Subentry layout, with one subentry per sensor. Entries from the built-in integration are imported automatically, preserving entity IDs, devices, and long-term-statistics history.
   - Cost-aware field selection - only fields backing enabled entities are requested, and static device-info fields are fetched once per day. Roughly 37 % fewer field-fetches per day than a naive implementation for a default install.
   - Quality-aware availability - entities go unavailable on `channel_state == 0` ("No PM"), a stale `last_seen`, or `confidence < 50` when both PM channels are reporting (single-channel sensors aren't gated on confidence because there's no second channel to cross-check).
   - Account-level **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), backed by a daily refresh of `GET /v1/organization`. A persistent repair issue fires when the balance drops below seven days of consumption or the API rejects requests with `PaymentRequiredError`.

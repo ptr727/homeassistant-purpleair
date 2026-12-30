@@ -19,10 +19,11 @@ pytestmark = pytest.mark.skipif(
     reason="Windows cannot deliver SIGINT or SIGTERM to a script",
 )
 
-# Each stub stands in for a tool the run reaches before the HACS download.
+# Each stub stands in for a tool the run reaches before the go2rtc download.
 # The uv stub seeds the .venv the script activates, and the git stub reports no checkout.
 # So the pre-commit and aiopurpleair steps skip.
-# The markdownlint-cli2 and go2rtc stubs report their pinned versions, so their installs skip too.
+# The markdownlint-cli2 stub reports its pinned version, so its install skips too.
+# The go2rtc stub reports an old version, so the run starts the download.
 # The npm stub keeps a pin bump from reaching the host's real npm.
 # The curl stub records its process ID and blocks, holding the run inside the download snippet until it is stopped.
 STUBS = {
@@ -31,7 +32,7 @@ STUBS = {
     "git": "#!/bin/sh\necho 'fatal: not a git repository' >&2\nexit 128\n",
     "markdownlint-cli2": "#!/bin/sh\necho 'markdownlint-cli2 v0.22.1'\n",
     "npm": "#!/bin/sh\nexit 0\n",
-    "go2rtc": "#!/bin/sh\necho 'go2rtc version 1.9.14'\n",
+    "go2rtc": "#!/bin/sh\necho 'go2rtc version 0.0.0'\n",
     "curl": '#!/bin/sh\necho $$ > "$CURL_PID_FILE"\nexec sleep 60\n',
 }
 
@@ -117,7 +118,9 @@ def test_setup_interrupted_stops_its_download_and_dies_by_the_signal(
     assert stderr.splitlines()[-1:] == [f"scripts/setup: interrupted by {signum.name}"]
     assert "Traceback" not in stderr
     assert not curl_survived
+    uv_calls = (tmp_path / "uv.log").read_text().splitlines()
+    assert "pip uninstall pytest-homeassistant-custom-component" in uv_calls
     assert (
         "pip install --constraint constraints.txt --requirement requirements.txt"
         " --requirement requirements-test.txt"
-    ) in (tmp_path / "uv.log").read_text().splitlines()
+    ) in uv_calls

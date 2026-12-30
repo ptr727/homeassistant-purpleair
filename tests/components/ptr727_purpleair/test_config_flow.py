@@ -3,7 +3,7 @@
 import asyncio
 from unittest.mock import AsyncMock, Mock, patch
 
-from aiopurpleair.errors import (
+from ptr727_aiopurpleair.errors import (
     ApiDisabledError,
     ApiKeyTypeMismatchError,
     InvalidApiKeyError,
@@ -11,11 +11,11 @@ from aiopurpleair.errors import (
     InvalidRequestError,
     PurpleAirError,
 )
-from aiopurpleair.models.keys import GetKeysResponse
-from aiopurpleair.models.organizations import GetOrganizationResponse
+from ptr727_aiopurpleair.models.keys import GetKeysResponse
+from ptr727_aiopurpleair.models.organizations import GetOrganizationResponse
 import pytest
 
-from custom_components.purpleair.const import (
+from custom_components.ptr727_purpleair.const import (
     CONF_ADD_MAP_LOCATION,
     CONF_ADD_OPTIONS,
     CONF_ADD_SENSOR_INDEX,
@@ -250,7 +250,7 @@ async def test_reconfigure_repairs_stale_unique_id(
     An entry reconfigured by an earlier version kept its old key as its
     unique ID while its data holds the new one.
     """
-    hass.config_entries.async_update_entry(
+    hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         config_entry, data={**config_entry.data, CONF_API_KEY: TEST_NEW_API_KEY}
     )
     assert config_entry.unique_id == TEST_API_KEY
@@ -1262,10 +1262,9 @@ async def test_reconfigure_subentry_add_read_key(
     mock_aiopurpleair: Mock,
     api: Mock,
 ) -> None:
-    """Test reconfiguring a migrated subentry to add a Read Key.
+    """Test reconfiguring a subentry to add a Read Key.
 
-    The default config_subentry fixture has no Read Key set (mirrors a
-    subentry migrated from the built-in HA integration). The reconfigure
+    The default config_subentry fixture has no Read Key set. The reconfigure
     flow should accept a new Read Key and persist it without affecting
     the sensor index, unique_id, or other entity registry data.
     """

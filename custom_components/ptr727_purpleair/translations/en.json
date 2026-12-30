@@ -1,36 +1,36 @@
 {
   "config": {
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
-      "already_in_progress": "[%key:common::config_flow::abort::already_in_progress%]",
-      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
-      "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]"
+      "already_configured": "Device is already configured",
+      "already_in_progress": "This is already being configured. Finish the existing configuration before starting again.",
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Reconfiguration was successful"
     },
     "error": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
-      "invalid_api_key": "[%key:common::config_flow::error::invalid_api_key%]",
+      "already_configured": "Device is already configured",
+      "invalid_api_key": "Invalid API key",
       "key_disabled": "This API key has been disabled. Please contact PurpleAir support.",
-      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "unknown": "Unexpected error",
       "wrong_key_type": "Use your PurpleAir READ key, not the WRITE key."
     },
     "step": {
       "api_key": {
         "data": {
-          "api_key": "[%key:common::config_flow::data::api_key%]"
+          "api_key": "API key"
         },
         "description": "Enter PurpleAir API read key",
-        "title": "[%key:common::config_flow::data::api_key%]"
+        "title": "API key"
       },
       "reauth_confirm": {
         "data": {
-          "api_key": "[%key:common::config_flow::data::api_key%]"
+          "api_key": "API key"
         },
         "description": "Change PurpleAir API read key",
         "title": "Re-authenticate"
       },
       "reconfigure": {
         "data": {
-          "api_key": "[%key:common::config_flow::data::api_key%]"
+          "api_key": "API key"
         },
         "description": "Change PurpleAir API read key",
         "title": "Reconfigure"
@@ -41,16 +41,16 @@
     "sensor": {
       "entry_type": "PurpleAir sensor",
       "abort": {
-        "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
-        "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]"
+        "already_configured": "Device is already configured",
+        "reconfigure_successful": "Reconfiguration was successful"
       },
       "error": {
-        "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
-        "invalid_api_key": "[%key:common::config_flow::error::invalid_api_key%]",
+        "already_configured": "Device is already configured",
+        "invalid_api_key": "Invalid API key",
         "invalid_read_key": "That sensor read key does not match the sensor. Check the key from the PurpleAir registration and try again.",
         "no_sensor_found": "Sensors not found",
         "no_sensors_found": "No sensors found in search area",
-        "unknown": "[%key:common::config_flow::error::unknown%]"
+        "unknown": "Unexpected error"
       },
       "initiate_flow": {
         "user": "Add PurpleAir sensor"
@@ -58,8 +58,8 @@
       "step": {
         "add_map_location": {
           "data": {
-            "latitude": "[%key:common::config_flow::data::latitude%]",
-            "longitude": "[%key:common::config_flow::data::longitude%]",
+            "latitude": "Latitude",
+            "longitude": "Longitude",
             "radius": "Radius (m)"
           },
           "description": "Search for sensors in the circle on the map",
@@ -196,10 +196,6 @@
     }
   },
   "issues": {
-    "legacy_migration_no_sensors": {
-      "title": "No sensors configured for {title}",
-      "description": "The PurpleAir integration migrated a legacy config entry that had no sensors configured. Remove the entry or add a sensor to it to silence this warning."
-    },
     "low_api_points": {
       "title": "PurpleAir API points are running low",
       "description": "Only {remaining} API points remain at a consumption rate of {rate} points/day (about {days_left} days left). Buy more points on the PurpleAir Developer dashboard ({purchase_url}) to avoid the integration failing once the balance hits zero."

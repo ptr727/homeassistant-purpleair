@@ -8,19 +8,6 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(
-    no_deprecated_usage_reported: None,
-    enable_custom_integrations: None,
-) -> None:
-    """Load custom_components/ during every test.
-
-    The deprecation guard is requested ahead of the hass fixture, so it is
-    torn down after hass unloads the entry and reads what that unload logged.
-    """
-    return
-
-
-@pytest.fixture(autouse=True)
 def no_deprecated_usage_reported(
     caplog: pytest.LogCaptureFixture,
 ) -> Generator[None]:
@@ -38,8 +25,11 @@ def no_deprecated_usage_reported(
         message
         for when in ("setup", "call", "teardown")
         for record in caplog.get_records(when)
-        if "Detected that custom integration 'purpleair'"
+        if "Detected that custom integration 'ptr727_purpleair'"
         in (message := record.getMessage())
-        or (message.startswith("The deprecated ") and " from purpleair." in message)
+        or (
+            message.startswith("The deprecated ")
+            and " from ptr727_purpleair." in message
+        )
     ]
     assert not reports

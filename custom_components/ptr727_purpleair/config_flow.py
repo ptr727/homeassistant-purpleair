@@ -6,9 +6,10 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Final
 
-from aiopurpleair.api import API
-from aiopurpleair.endpoints.sensors import NearbySensorResult
-from aiopurpleair.errors import (
+import probatio as vol
+from ptr727_aiopurpleair.api import API
+from ptr727_aiopurpleair.endpoints.sensors import NearbySensorResult
+from ptr727_aiopurpleair.errors import (
     ApiDisabledError,
     ApiKeyTypeMismatchError,
     InvalidApiKeyError,
@@ -18,9 +19,8 @@ from aiopurpleair.errors import (
     PurpleAirError,
     RequestError,
 )
-from aiopurpleair.models.keys import GetKeysResponse
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
-import probatio as vol
+from ptr727_aiopurpleair.models.keys import GetKeysResponse
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -120,8 +120,6 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
         # Count every existing entry, not just loaded ones - a disabled or
         # ignored prior entry still occupies the default ``PurpleAir`` title,
         # so the new entry needs a numbered suffix to avoid colliding with it.
-        # Mirrors the include_disabled/include_ignore pattern in
-        # ``async_migrate_integration``.
         config_list = self.hass.config_entries.async_entries(
             domain=DOMAIN, include_disabled=True, include_ignore=True
         )
@@ -360,7 +358,7 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
         # HA 2026.12 drops async_update_reload_and_abort() for entries with a listener.
         # The update listener reloads the entry on any change.
         # Reload here if nothing changed or a failed setup never added the listener.
-        changed = self.hass.config_entries.async_update_entry(
+        changed = self.hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
             entry,
             data={**entry.data, CONF_API_KEY: self._flow_data[CONF_API_KEY]},
             unique_id=self._flow_data[CONF_API_KEY],
@@ -743,9 +741,8 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Reconfigure an existing subentry's Read Key.
 
-        Common case: a subentry migrated from the built-in HA integration
-        (which had no per-sensor Read Key support) needs a Read Key added
-        for free queries on the user's own sensor.
+        Common case: a sensor added without a Read Key needs one for free
+        queries on the user's own sensor.
         """
         subentry = self._get_reconfigure_subentry()
         entry = self._get_entry()
@@ -789,7 +786,7 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
         # entry with a listener. Reload explicitly when the listener will
         # not, so the entry reloads exactly once either way: nothing changed,
         # or the entry's setup failed before it registered the listener.
-        changed = self.hass.config_entries.async_update_subentry(
+        changed = self.hass.config_entries.async_update_subentry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
             entry, subentry, data=data
         )
         if not changed or not entry.update_listeners:

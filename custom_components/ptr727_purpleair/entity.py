@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from aiopurpleair.const import ChannelState
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
+from ptr727_aiopurpleair.const import ChannelState
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE, CONF_SHOW_ON_MAP
 from homeassistant.core import callback
@@ -75,10 +75,10 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             manufacturer=MANUFACTURER,
         )
         if sensor is not None:
-            device_info["hw_version"] = sensor.hardware
-            device_info["model"] = sensor.model
-            device_info["name"] = sensor.name
-            device_info["sw_version"] = sensor.firmware_version
+            device_info.hw_version = sensor.hardware
+            device_info.model = sensor.model
+            device_info.name = sensor.name
+            device_info.sw_version = sensor.firmware_version
         self._attr_device_info = device_info
 
     @callback

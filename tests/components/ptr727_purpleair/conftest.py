@@ -5,14 +5,14 @@ from types import MappingProxyType
 from typing import Any, Final
 from unittest.mock import AsyncMock, Mock, patch
 
-from aiopurpleair.endpoints.sensors import NearbySensorResult
-from aiopurpleair.models.keys import GetKeysResponse
-from aiopurpleair.models.organizations import GetOrganizationResponse
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
+from ptr727_aiopurpleair.endpoints.sensors import NearbySensorResult
+from ptr727_aiopurpleair.models.keys import GetKeysResponse
+from ptr727_aiopurpleair.models.organizations import GetOrganizationResponse
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from custom_components.purpleair.const import (
+from custom_components.ptr727_purpleair.const import (
     CONF_SENSOR,
     CONF_SENSOR_INDEX,
     CONF_SENSOR_READ_KEY,
@@ -222,7 +222,7 @@ def config_subentry_fixture(
 def get_sensors_response_fixture() -> GetSensorsResponse:
     """Define a fixture to mock an aiopurpleair GetSensorsResponse object."""
     return GetSensorsResponse.model_validate_json(
-        load_fixture("get_sensors_response.json")
+        load_fixture("get_sensors_response.json", DOMAIN)
     )
 
 
@@ -230,8 +230,8 @@ def get_sensors_response_fixture() -> GetSensorsResponse:
 def mock_aiopurpleair_fixture(api: Mock) -> Generator[Mock]:
     """Define a fixture to patch aiopurpleair."""
     with (
-        patch("custom_components.purpleair.coordinator.API", return_value=api),
-        patch("custom_components.purpleair.config_flow.API", return_value=api),
+        patch("custom_components.ptr727_purpleair.coordinator.API", return_value=api),
+        patch("custom_components.ptr727_purpleair.config_flow.API", return_value=api),
     ):
         yield api
 

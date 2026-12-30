@@ -7,22 +7,22 @@ from types import MappingProxyType
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
-from aiopurpleair.const import ChannelFlag, ChannelState
-from aiopurpleair.errors import InvalidApiKeyError, PurpleAirError
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 from freezegun.api import FrozenDateTimeFactory
+from ptr727_aiopurpleair.const import ChannelFlag, ChannelState
+from ptr727_aiopurpleair.errors import InvalidApiKeyError, PurpleAirError
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from custom_components.purpleair.const import (
+from custom_components.ptr727_purpleair.const import (
     CONF_SENSOR,
     CONF_SENSOR_INDEX,
     CONF_SENSOR_READ_KEY,
     DOMAIN,
     SCHEMA_VERSION,
 )
-from custom_components.purpleair.coordinator import UPDATE_INTERVAL
-from custom_components.purpleair.sensor import (
+from custom_components.ptr727_purpleair.coordinator import UPDATE_INTERVAL
+from custom_components.ptr727_purpleair.sensor import (
     CHANNEL_FLAGS_OPTIONS,
     CHANNEL_STATE_OPTIONS,
     ORGANIZATION_SENSOR_DESCRIPTIONS,
@@ -83,7 +83,7 @@ async def test_sensor_snapshot(
         er.async_entries_for_config_entry(entity_registry, config_entry.entry_id)
     ):
         if entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
-            entity_registry.async_update_entity(entry.entity_id, disabled_by=None)
+            entity_registry.async_update_entity(entry.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
     await snapshot_platform(hass, entity_registry, snapshot, config_entry.entry_id)
@@ -219,7 +219,7 @@ async def test_voc_entity_created_for_voc_hardware(
         "sensor.test_sensor_volatile_organic_compounds_iaq"
     )
     assert entry is not None
-    entity_registry.async_update_entity(entry.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(entry.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
     state = hass.states.get(entry.entity_id)
@@ -288,7 +288,7 @@ async def test_voc_entity_preserved_on_upgrade_for_no_voc_hardware(
     contract that the gate's existing-registry bypass preserves the row's
     ``disabled_by`` value verbatim and keeps a live entity behind enabled rows.
     """
-    pre_seeded = entity_registry.async_get_or_create(
+    pre_seeded = entity_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         DOMAIN,
         f"{TEST_SENSOR_INDEX2}-voc",
@@ -375,7 +375,7 @@ async def test_voc_entity_can_be_enabled_after_upgrade_on_no_voc_hardware(
     anyway. Without that, re-enabling the row post-upgrade would leave it
     orphaned with no live state.
     """
-    pre_seeded = entity_registry.async_get_or_create(
+    pre_seeded = entity_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         DOMAIN,
         f"{TEST_SENSOR_INDEX2}-voc",
@@ -389,7 +389,7 @@ async def test_voc_entity_can_be_enabled_after_upgrade_on_no_voc_hardware(
     # Initially disabled -> no state.
     assert hass.states.get(pre_seeded.entity_id) is None
     # User clears disabled_by; reload picks up the now-enabled entity.
-    entity_registry.async_update_entity(pre_seeded.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(pre_seeded.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(pre_seeded.entity_id) is not None
@@ -627,7 +627,7 @@ async def test_availability_guards(
     api.sensors.async_get_sensors = AsyncMock(return_value=bad_response)
 
     caplog.clear()
-    caplog.set_level(logging.INFO, logger="custom_components.purpleair")
+    caplog.set_level(logging.INFO, logger="custom_components.ptr727_purpleair")
     freezer.tick(UPDATE_INTERVAL + timedelta(seconds=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -715,7 +715,7 @@ async def test_last_seen_renders_as_tz_aware_timestamp(
     """
     from datetime import UTC  # noqa: PLC0415
 
-    from aiopurpleair.models.sensors import SensorModel  # noqa: PLC0415
+    from ptr727_aiopurpleair.models.sensors import SensorModel  # noqa: PLC0415
 
     original = get_sensors_response.data[TEST_SENSOR_INDEX1]
     last_seen_epoch = 1762147200  # 2025-11-03 04:00:00 UTC
@@ -796,7 +796,7 @@ async def test_sensor_unavailable_when_missing_from_response(
     api.sensors.async_get_sensors = AsyncMock(return_value=stripped)
 
     caplog.clear()
-    caplog.set_level(logging.INFO, logger="custom_components.purpleair")
+    caplog.set_level(logging.INFO, logger="custom_components.ptr727_purpleair")
     freezer.tick(UPDATE_INTERVAL + timedelta(seconds=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
