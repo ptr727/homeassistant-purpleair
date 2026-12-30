@@ -24,6 +24,7 @@ from custom_components.ptr727_purpleair.const import (
 from custom_components.ptr727_purpleair.coordinator import (
     ISSUE_LOW_API_POINTS,
     ISSUE_OUT_OF_API_POINTS,
+    ORGANIZATION_UPDATE_INTERVAL,
     UPDATE_INTERVAL,
 )
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigSubentry
@@ -764,6 +765,39 @@ async def test_organization_low_points_creates_repair_issue(
         "days_left": "5",
         "purchase_url": "https://develop.purpleair.com/dashboards/projects",
     }
+
+
+async def test_organization_polls_with_its_entities_disabled(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    entity_registry: er.EntityRegistry,
+    issue_registry: ir.IssueRegistry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The daily points check must run when both organization sensors are disabled."""
+    for key in ("remaining_points", "consumption_rate"):
+        entity_id = entity_registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{config_entry.entry_id}-organization-{key}"
+        )
+        assert entity_id is not None
+        entity_registry.async_update_entity(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
+            entity_id, disabled_by=er.RegistryEntryDisabler.USER
+        )
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    api.organizations.async_get_organization.return_value = _organization_response(
+        remaining=1000, rate=200
+    )
+    freezer.tick(ORGANIZATION_UPDATE_INTERVAL + timedelta(seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    issue_id = f"{ISSUE_LOW_API_POINTS}_{config_entry.entry_id}"
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
 
 
 async def test_organization_low_points_negative_remaining_clamps_days_left(

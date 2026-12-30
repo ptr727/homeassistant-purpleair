@@ -46,6 +46,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: PurpleAirConfigEntry) ->
     # The organization data backs only diagnostics and a repair issue, so its failure must not abort setup.
     # Unlike `async_config_entry_first_refresh`, `async_refresh` records a failure and leaves the retry to the next cycle.
     await organization_coordinator.async_refresh()
+    # A coordinator polls only while something listens, and the low-points check must run with both sensors disabled.
+    entry.async_on_unload(organization_coordinator.async_add_listener(lambda: None))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -88,9 +90,9 @@ def _async_reconcile_entity_defaults(hass: HomeAssistant) -> None:
     When a later version turns an entity on by default, existing installs
     would keep it disabled, with no hint to enable it.
 
-    This pass runs once per HA startup and only ever *enables*. It leaves
-    entries with `disabled_by=USER` or `disabled_by=None` untouched, because
-    disabling an entity the user enabled would be invasive.
+    This pass runs once per HA startup and only ever *enables*. It skips
+    entries with `disabled_by=USER`, because the user chose that. It also
+    never disables an entity, because the user may rely on it.
     """
     # Local import: ``.sensor`` indirectly imports from this module.
     from .sensor import DESCRIPTIONS_BY_KEY, ORGANIZATION_DESCRIPTIONS_BY_KEY  # noqa: PLC0415
