@@ -149,7 +149,7 @@ The `scripts/*` dev loop (`setup`, `fix`, `lint`, `develop`, `init-config`) stay
 
 Each script opens with `set -Eeuo pipefail`, answers `-h` and `--help`, and refuses any other argument with exit status 64. `scripts/develop` `exec`s Home Assistant, and each other script traps `INT` and `TERM`. The hub validate task's `Lint sources job` runs `shellcheck` and `shfmt -d` over them.
 
-`scripts/setup` runs its download in the background, and the scripts run their other commands in the foreground, where Ctrl+C reaches them. This departs from the background rule in `CODESTYLE.md` "Interrupts in Shell". A `SIGTERM` sent to such a script alone therefore waits for the running command to return, including long `mypy`, `git`, or `npm` runs.
+`scripts/setup` runs its download in the background, and the scripts run their other commands in the foreground, where Ctrl+C reaches them. This departs from the background rule in `CODESTYLE.md` "Interrupts in Shell". A `SIGTERM` sent to such a script alone therefore waits for the running command to return, including long `mypy`, `git`, or `npm` runs. Ctrl+C during `pyright` also prints a traceback from its Python launcher.
 
 ### Branching Facts
 

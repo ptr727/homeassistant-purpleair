@@ -297,7 +297,7 @@ def test_setup_kills_a_download_child_that_ignores_sigterm(tmp_path: Path) -> No
         stub_pid = int(_wait_for_file(pid_file, timeout=30))
         process.send_signal(signal.SIGTERM)
         time.sleep(0.5)
-        process.send_signal(signal.SIGTERM)
+        process.send_signal(signal.SIGINT)
         _, stderr = process.communicate(timeout=30)
         stub_survived = _alive(stub_pid)
     finally:
