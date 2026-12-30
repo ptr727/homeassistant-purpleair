@@ -15,7 +15,7 @@ Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This
 | **Your own sensors** | Free to query with their Read Key | Use API points |
 | **Adding a sensor** | Map search, or sensor index | Map search |
 | **Data requested** | Only what enabled entities need, with device details once a day | Every field on every refresh |
-| **Unavailable when** | The request fails or leaves the sensor out, the sensor stops reporting or has no PM data, or its two channels disagree | The request fails |
+| **Unavailable when** | The request fails or leaves the sensor out, the sensor stops reporting or has no PM data, or its two channels disagree. The sensor health entities need only a successful request that returns the sensor | The request fails |
 | **API points** | Balance and usage sensors, with a repair issue when points run low or out | Not shown |
 | **Extra PM2.5 sensors** | EPA-corrected, US AQI, ALT, and averages from 10 minutes to 1 week | None |
 | **Sensor health** | Confidence, channel state, channel flags, and last seen | None |
@@ -282,19 +282,22 @@ The breakpoint table and lookup live in `pm25_aqi` in [`sensor.py`][sensor], and
 
 ### Availability Signals
 
-Entities become **unavailable** when any of:
+Every entity of a sensor becomes **unavailable** when either of:
 
 - the request to PurpleAir fails, which the Home Assistant log reports with the error
-- PurpleAir's response leaves the sensor out, such as a sensor made private with no Read Key entered
+- PurpleAir's response leaves the sensor out, such as a private sensor with no Read Key, or one that has not reported for 7 days
+
+Every entity except **Confidence**, **Channel state**, **Channel flags**, and **Last seen** also becomes unavailable when any of:
+
 - both PM channels report and the sensor's `confidence` score is below 50 % (the channels disagree too much to trust the average)
 - `channel_state` reports **No PM** (no PM sensor detected at all)
 - `last_seen` is more than 10 minutes behind the coordinator's `data_timestamp_utc` (the sensor has stopped reporting)
 
 A sensor with one working channel has no second channel to compare, so its `confidence` score is not checked. Such a sensor usually scores between 20 and 40, which is normal.
 
-Every entity of the sensor goes unavailable together, **Confidence**, **Channel state**, and **Last seen** included. Their history shows the last values before that.
+While PurpleAir still returns the sensor, those four entities keep their values in these three cases. They show which one applies.
 
-Each entity logs the change once at `INFO` under the `custom_components.ptr727_purpleair` logger. For every cause but a failed request, that message gives the reason. Home Assistant does not show `INFO` messages by default. A sensor can already be unavailable when you look. Then select **Enable debug logging** in the integration's three-dot menu, reload the entry, and wait for the next refresh.
+Each entity logs a change of its own availability once at `INFO` under the `custom_components.ptr727_purpleair` logger. For every cause but a failed request, the unavailable message gives the reason. Home Assistant does not show `INFO` messages by default. A sensor can already be unavailable when you look. Then select **Enable debug logging** in the integration's three-dot menu, reload the entry, and wait for the next refresh.
 
 ### API Points and Field Selection
 
@@ -347,7 +350,6 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 - Map search finds public sensors only. Add a private sensor by its index and Read Key.
 - Temperature and humidity are measured inside the sensor housing, so they are not the ambient values.
 - The EPA correction is meant for outdoor sensors.
-- While a sensor is unavailable, its health entities are too. [Availability Signals][availability-signals] says how to log the reason.
 
 ## Troubleshooting
 
@@ -358,7 +360,8 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 | Adding a sensor says it was not found, or shows an unexpected error | Check the sensor index, and the Read Key of a private sensor. The Home Assistant log may name the error |
 | Home Assistant asks you to re-authenticate | PurpleAir rejected the API key. Enter a valid one |
 | A repair issue says points are running low or are exhausted | Buy points, or use Read Keys for your own sensors. See [API Points and Field Selection][api-points-and-field-selection] |
-| All entities of one sensor are unavailable | See [Availability Signals][availability-signals] for the causes, and for how to log the one that applies |
+| All entities of one sensor are unavailable | PurpleAir's response leaves the sensor out, such as a private sensor with no Read Key, or one off for more than 7 days. See [Availability Signals][availability-signals] |
+| Most entities of one sensor are unavailable | Check **Confidence**, **Channel state**, and **Last seen**. See [Availability Signals][availability-signals] |
 | All sensors are unavailable | PurpleAir could not be reached, or it rejected the request. The Home Assistant log names the error |
 | There is no VOC entity | The sensor has no gas sensor. See [Volatile Organic Compounds][voc] |
 
