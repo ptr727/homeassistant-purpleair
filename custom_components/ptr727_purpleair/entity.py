@@ -4,17 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timedelta
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from ptr727_aiopurpleair.const import ChannelState
 from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE, CONF_SHOW_ON_MAP
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, LOGGER
+from .const import CONF_SENSOR_INDEX, DOMAIN, LOGGER
 from .coordinator import (
     PurpleAirConfigEntry,
     PurpleAirDataUpdateCoordinator,
@@ -81,7 +82,46 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             device_info.model = sensor.model
             device_info.name = sensor.name
             device_info.sw_version = sensor.firmware_version
+        elif (name := self._new_device_name()) is not None:
+            device_info.name = name
         self._attr_device_info = device_info
+
+    def _new_device_name(self) -> str | None:
+        """Return the name in the subentry title, or None if the device already has a name.
+
+        Without a name, Home Assistant names a new device after the config
+        entry, and the entity IDs keep that name for good.
+        """
+        device = self._registry_device()
+        if device is not None and device.name is not None:
+            return None
+        return next(
+            (
+                subentry.title.removesuffix(f" ({self._sensor_index})")
+                for subentry in self._entry.subentries.values()
+                if int(subentry.data[CONF_SENSOR_INDEX]) == self._sensor_index
+            ),
+            None,
+        )
+
+    def _registry_device(self) -> dr.DeviceEntry | None:
+        """Return this sensor's device from the device registry."""
+        return dr.async_get(self.coordinator.hass).async_get_device_by_identifier(
+            (DOMAIN, str(self._sensor_index)), self._entry.entry_id
+        )
+
+    @callback
+    def _update_registry_device(self) -> None:
+        """Write changed device details to the registry, which reads device info only at setup."""
+        details = {
+            key: value
+            for key in ("hw_version", "model", "name", "sw_version")
+            if (value := getattr(self._attr_device_info, key)) is not None
+        }
+        device = self._registry_device()
+        if TYPE_CHECKING:
+            assert device is not None
+        dr.async_get(self.coordinator.hass).async_update_device(device.id, **details)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -109,7 +149,10 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
                         self.unhealthy_reason(),
                     )
                 self._unavailable_logged = False
+            previous = self._attr_device_info
             self.refresh_device_info()
+            if self._attr_device_info != previous:
+                self._update_registry_device()
         super()._handle_coordinator_update()
 
     @property

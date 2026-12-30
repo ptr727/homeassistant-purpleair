@@ -424,7 +424,7 @@ async def test_reconfigure_after_failed_setup_reloads(
     mock_aiopurpleair: Mock,
     api: Mock,
 ) -> None:
-    """Reconfigure reloads an entry whose setup failed before the listener."""
+    """Reconfigure reloads an entry whose failed setup left no listener."""
     with patch.object(
         api.sensors, "async_get_sensors", AsyncMock(side_effect=InvalidApiKeyError)
     ):
