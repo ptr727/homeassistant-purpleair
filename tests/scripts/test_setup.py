@@ -13,7 +13,6 @@ import time
 import pytest
 
 SCRIPTS = Path(__file__).parents[2] / "scripts"
-SETUP = SCRIPTS / "setup"
 NAMES = ["setup", "fix", "lint", "develop", "init-config"]
 SIGNALS = [
     pytest.param(
@@ -73,23 +72,10 @@ def test_setup_interrupted_stops_its_download_and_dies_by_the_signal(
     tmp_path: Path, signum: signal.Signals
 ) -> None:
     """A signal mid-download stops the curl child, prints one line with no traceback, and re-raises."""
-    checkout = tmp_path / "checkout"
-    (checkout / "scripts").mkdir(parents=True)
-    shutil.copy2(SETUP, checkout / "scripts" / "setup")
-
-    stubs = tmp_path / "stubs"
-    stubs.mkdir()
-    for name, body in STUBS.items():
-        stub = stubs / name
-        stub.write_text(body)
-        stub.chmod(0o755)
-
+    checkout = _copy_script(tmp_path, "setup")
     curl_pid_file = tmp_path / "curl.pid"
     env = {
-        **os.environ,
-        "PATH": os.pathsep.join(
-            [str(stubs), str(Path(sys.executable).parent), "/usr/bin", "/bin"]
-        ),
+        **_stub_env(tmp_path, STUBS, extra_path=[Path(sys.executable).parent]),
         "CURL_PID_FILE": str(curl_pid_file),
         "STUB_UV_LOG": str(tmp_path / "uv.log"),
     }
@@ -134,20 +120,39 @@ def _copy_script(tmp_path: Path, name: str) -> Path:
     return checkout
 
 
-def _stub_env(tmp_path: Path, stubs: dict[str, str]) -> dict[str, str]:
-    """Return an environment whose PATH finds these stubs ahead of the system tools."""
+# Every run of a script gets these, so a regression in it cannot reach the host's own tools.
+GUARDED = ["curl", "git", "hass", "npm", "pre-commit", "sudo", "uv"]
+
+
+def _stub_env(
+    tmp_path: Path, stubs: dict[str, str], extra_path: list[Path] | None = None
+) -> dict[str, str]:
+    """Return an environment whose PATH finds the stubs ahead of the system tools.
+
+    Each guarded tool fails at once and logs its call, unless the test gives its own stub.
+    """
     directory = tmp_path / "stubs"
     directory.mkdir()
-    for name, body in stubs.items():
+    guards = {
+        name: f'#!/bin/sh\necho "{name} $*" >> "$STUB_CALL_LOG"\nexit 1\n'
+        for name in GUARDED
+    }
+    for name, body in {**guards, **stubs}.items():
         stub = directory / name
         stub.write_text(body)
         stub.chmod(0o755)
-    path = os.pathsep.join([str(directory), "/usr/bin", "/bin"])
-    return {**os.environ, "PATH": path}
+    path = os.pathsep.join(
+        [str(directory), *map(str, extra_path or []), "/usr/bin", "/bin"]
+    )
+    return {
+        **os.environ,
+        "PATH": path,
+        "STUB_CALL_LOG": str(tmp_path / "calls.log"),
+    }
 
 
 def _run(
-    script: Path, *args: str, env: dict[str, str] | None = None
+    script: Path, *args: str, env: dict[str, str]
 ) -> subprocess.CompletedProcess[str]:
     """Run a script to completion."""
     return subprocess.run(
@@ -168,12 +173,13 @@ def test_help_names_the_refusal_status_and_changes_nothing(
     """Help opens on the usage line, names status 64, and writes nothing."""
     checkout = _copy_script(tmp_path, name)
 
-    result = _run(checkout / "scripts" / name, flag)
+    result = _run(checkout / "scripts" / name, flag, env=_stub_env(tmp_path, {}))
 
     assert result.returncode == 0
     assert result.stdout.startswith(f"Usage: scripts/{name} ")
     assert "Exit status 64 means a refused argument" in result.stdout
     assert sorted(path.name for path in checkout.iterdir()) == ["scripts"]
+    assert not (tmp_path / "calls.log").exists()
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -184,11 +190,12 @@ def test_refused_argument_exits_64_and_changes_nothing(
     """A refusal names the arguments, exits 64, and writes nothing."""
     checkout = _copy_script(tmp_path, name)
 
-    result = _run(checkout / "scripts" / name, *args)
+    result = _run(checkout / "scripts" / name, *args, env=_stub_env(tmp_path, {}))
 
     assert result.returncode == 64
     assert f"Unrecognized arguments: {' '.join(args)}" in result.stderr
     assert sorted(path.name for path in checkout.iterdir()) == ["scripts"]
+    assert not (tmp_path / "calls.log").exists()
 
 
 @pytest.mark.parametrize(
@@ -213,7 +220,7 @@ def test_init_config_seeds_the_config_and_leaves_no_staged_file(tmp_path: Path) 
     """A full run leaves only the finished configuration."""
     checkout = _copy_script(tmp_path, "init-config")
 
-    result = _run(checkout / "scripts" / "init-config")
+    result = _run(checkout / "scripts" / "init-config", env=_stub_env(tmp_path, {}))
 
     assert result.returncode == 0
     config = checkout / "config"
