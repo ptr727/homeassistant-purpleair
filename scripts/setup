@@ -5,21 +5,17 @@
 #      replacing the pinned PyPI install with your local checkout for in-container dev.
 #   3. go2rtc binary pinned to GO2RTC_VERSION with per-arch SHA256 verification.
 #      It installs into /usr/local/bin with sudo.
-#   4. HACS pinned to HACS_VERSION, downloaded as a GitHub release artifact and
-#      SHA256-verified before being extracted into config/custom_components/hacs/.
-#      Both downloads are verified in memory, then staged beside their target and renamed into place.
-#   5. markdownlint-cli2 pinned via npm — same engine the VS Code
-#      davidanson.vscode-markdownlint extension uses, so CLI verification matches
-#      what the IDE shows. Node.js itself is provided by the devcontainer
-#      `node:2` feature.
-#      The install is global, through npm install -g.
-#   6. The pre-commit hook for the local commit gate, enabled in the base clone only.
+#      The download is verified in memory, then staged beside its target and renamed into place.
+#   4. The markdownlint-cli2 npm package at a pinned version, installed globally through npm install -g.
+#      The VS Code markdownlint extension uses the same engine, so both report the same results.
+#      Node.js itself comes from the devcontainer `node:2` feature.
+#   5. The pre-commit hook for the local commit gate, enabled in the base clone only.
 #      The hook runner, pre-commit, is a user-level uv tool install.
-#   7. The home-assistant-frontend package HA's own manifest pins, pre-installed into .venv.
+#   6. The home-assistant-frontend package HA's own manifest pins, pre-installed into .venv.
 #
-# Neither the go2rtc upstream nor HACS publish checksum files alongside their
-# release assets, so the hashes below are computed manually when bumping and
-# hard-coded here. Regenerate with:
+# The go2rtc upstream publishes no checksum files beside its release assets.
+# So the hashes below are computed by hand at a version bump and hard-coded here.
+# Regenerate with:
 #   curl -fsSL <asset-url> | sha256sum
 
 set -Eeuo pipefail
@@ -69,23 +65,16 @@ trap 'on_signal INT 130' INT
 trap 'on_signal TERM 143' TERM
 
 # Downloads into memory and checks the SHA256 before anything is written, so a failed download leaves nothing behind.
-# Mode bin installs the payload with sudo as an executable beside the target, then renames that over the target.
-# Mode zip extracts it into a staging directory beside the target, then renames that over the target.
-# An existing target is moved aside only once the new tree is extracted, so a failed download or extraction keeps it.
-# The snippet removes the staging directory as it unwinds from the traps' SIGTERM, then re-raises it.
+# The payload is installed with sudo as an executable beside the target, then renamed over the target.
+# The snippet removes the staged file as it unwinds from the traps' SIGTERM, then re-raises it.
 verify_py="$(
     cat <<'VERIFY'
 import contextlib
 import hashlib
-import io
 import os
-import pathlib
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
-import zipfile
 
 
 def run(command: list[str], payload: bytes | None = None) -> tuple[int, bytes]:
@@ -104,7 +93,7 @@ def sudo(command: list[str], target: str, payload: bytes | None = None) -> None:
         sys.exit(f"sudo {command[0]} for {target} exited {status}. Fix what it printed above, then rerun scripts/setup.")
 
 
-def main(url: str, expected: str, mode: str, destination: str) -> None:
+def main(url: str, expected: str, destination: str) -> None:
     status, payload = run(["curl", "-fsSL", url])
     if status != 0:
         sys.exit(
@@ -119,29 +108,14 @@ def main(url: str, expected: str, mode: str, destination: str) -> None:
             "Otherwise check the upstream release asset before changing the pin, then rerun scripts/setup."
         )
     print(f"Verified sha256 {expected}", flush=True)
-    if mode == "bin":
-        staged = f"{destination}.new"
-        sudo(["-v"], destination)
-        try:
-            sudo(["install", "-m", "0755", "/dev/stdin", staged], destination, payload)
-            sudo(["mv", "-f", staged, destination], destination)
-        except BaseException:
-            run(["sudo", "-n", "rm", "-f", staged])
-            raise
-        return
-    target = pathlib.Path(destination)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    staging = tempfile.mkdtemp(prefix=f".{target.name}.", dir=target.parent)
-    retired = tempfile.mkdtemp(prefix=f".{target.name}.old.", dir=target.parent)
+    staged = f"{destination}.new"
+    sudo(["-v"], destination)
     try:
-        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-            archive.extractall(staging)
-        with contextlib.suppress(FileNotFoundError):
-            os.replace(target, retired)
-        os.replace(staging, target)
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
-        shutil.rmtree(retired, ignore_errors=True)
+        sudo(["install", "-m", "0755", "/dev/stdin", staged], destination, payload)
+        sudo(["mv", "-f", staged, destination], destination)
+    except BaseException:
+        run(["sudo", "-n", "rm", "-f", staged])
+        raise
 
 
 received = signal.SIGINT
@@ -196,6 +170,8 @@ if [[ ! -x .venv/bin/python ]] ||
 fi
 # shellcheck source=/dev/null
 source .venv/bin/activate
+# A reused .venv can still hold the community test package, and pytest fails to start with both installed.
+uv pip uninstall pytest-homeassistant-custom-component
 uv pip install --requirement requirements.txt
 uv pip install --requirement requirements-test.txt
 # The constraints file must match the installed Home Assistant, since another version's file gives uv no solution.
@@ -418,22 +394,7 @@ else
     esac
     url="https://github.com/AlexxIT/go2rtc/releases/download/v${GO2RTC_VERSION}/go2rtc_linux_${arch}"
     echo "Downloading go2rtc ${GO2RTC_VERSION} (${arch}) from ${url}"
-    install_verified "${url}" "${expected_sha}" bin /usr/local/bin/go2rtc
+    install_verified "${url}" "${expected_sha}" /usr/local/bin/go2rtc
     installed_version="$(go2rtc --version | head -n1)"
     echo "Installed: ${installed_version}"
-fi
-
-# --- HACS -----------------------------------------------------------------
-# https://www.hacs.xyz/
-# Pinned release-artifact install (replaces the legacy `curl | bash` installer).
-HACS_VERSION=2.0.5
-HACS_SHA256=97be6b824a4f38e683728cc6dd72367f6b8bad0a43428b1b3b987a3087adf413
-
-if [[ -f config/custom_components/hacs/manifest.json ]]; then
-    echo "HACS already installed, skipping."
-else
-    url="https://github.com/hacs/integration/releases/download/${HACS_VERSION}/hacs.zip"
-    echo "Downloading HACS ${HACS_VERSION} from ${url}"
-    install_verified "${url}" "${HACS_SHA256}" zip config/custom_components/hacs
-    echo "Installed HACS ${HACS_VERSION}"
 fi
