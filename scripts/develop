@@ -3,16 +3,29 @@
 set -Eeuo pipefail
 
 usage="Usage: scripts/develop [-h | --help]
-Seed config/ if needed, then start Home Assistant with this integration."
+Seed config/ if needed, then start Home Assistant with this integration.
+Exit status 64 means a refused argument, and nothing was changed."
+refuse() {
+    echo "Unrecognized arguments: $*" >&2
+    echo "$usage" >&2
+    exit 64
+}
 if (($# > 0)); then
     if (($# == 1)) && [[ "$1" == -h || "$1" == --help ]]; then
         echo "$usage"
         exit 0
     fi
-    echo "Unexpected arguments: $*" >&2
-    echo "$usage" >&2
-    exit 2
+    refuse "$@"
 fi
+
+# 64 is reserved for a refused argument, so a command that fails with it becomes 1.
+on_exit() {
+    local status=$?
+    if ((status == 64)); then
+        exit 1
+    fi
+}
+trap on_exit EXIT
 
 cd "$(dirname "$0")/.."
 
@@ -36,6 +49,7 @@ scripts/init-config
 export PYTHONPATH="${PYTHONPATH:-}:${PWD}/custom_components"
 
 # Start Home Assistant.
+# The exec hands signals straight to Home Assistant, so this script needs no INT or TERM trap.
 # --skip-pip disables HA's runtime pip installs entirely. This preserves the
 # editable ptr727-aiopurpleair install from scripts/setup (its placeholder 0.0.0
 # version is below the manifest minimum, so HA would otherwise reinstall the
@@ -44,4 +58,4 @@ export PYTHONPATH="${PYTHONPATH:-}:${PWD}/custom_components"
 # child processes make the VS Code debugger report "Server[N] disconnected".
 # The frontend and the library are pre-installed by scripts/setup, so nothing
 # the PurpleAir dev loop needs is missing.
-hass --config "${PWD}/config" --debug --skip-pip
+exec hass --config "${PWD}/config" --debug --skip-pip

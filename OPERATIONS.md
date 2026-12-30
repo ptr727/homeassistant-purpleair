@@ -145,7 +145,11 @@ Development is **Linux only**: native Linux, WSL2, or the devcontainer. This is 
 
 ### Bash Dev Loop
 
-The `scripts/*` dev loop (`setup`, `fix`, `lint`, `develop`, `init-config`) stays Bash. This departs from the fleet default in [`CODESTYLE.md`](./CODESTYLE.md) "Shell", which allows Bash only where a program cannot be Python. It is the Home Assistant integration-scaffold convention, which integration contributors already know. The devcontainer's `postCreateCommand` and the VS Code tasks also call these paths. The scripts otherwise meet the fleet's shell rules. Each opens with `set -Eeuo pipefail`, answers `-h` and `--help`, and refuses any other argument before doing work. The hub validate task's `Lint sources job` runs `shellcheck` and `shfmt -d` over them. A script outside this dev loop follows the fleet default.
+The `scripts/*` dev loop (`setup`, `fix`, `lint`, `develop`, `init-config`) stays Bash. This departs from the fleet default in [`CODESTYLE.md`](./CODESTYLE.md) "Shell", which writes a bootstrap in shell and logic needing failure-case tests in Python. It is the Home Assistant integration-scaffold convention, which integration contributors already know. The devcontainer's `postCreateCommand` and the VS Code tasks also call these paths. A script outside this dev loop follows the fleet default.
+
+Each script opens with `set -Eeuo pipefail`, answers `-h` and `--help`, and refuses any other argument with exit status 64. `scripts/develop` `exec`s Home Assistant, and each other script traps `INT` and `TERM`. The hub validate task's `Lint sources job` runs `shellcheck` and `shfmt -d` over them.
+
+`scripts/setup` runs its download in the background, and the scripts run their other commands in the foreground, where Ctrl+C reaches them. This departs from the background rule in `CODESTYLE.md` "Interrupts in Shell". A `SIGTERM` sent to such a script alone therefore waits for the running command to return, including long `mypy`, `git`, or `npm` runs. Ctrl+C during `pyright` also prints a traceback from its Python launcher.
 
 ### Branching Facts
 
