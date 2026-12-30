@@ -13,7 +13,11 @@ from custom_components.ptr727_purpleair.const import DOMAIN, SCHEMA_VERSION, TIT
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.const import CONF_API_KEY, CONF_SHOW_ON_MAP
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 
 from .const import TEST_API_KEY, TEST_SENSOR_INDEX1
 from .helpers import MockConfigEntry
@@ -38,7 +42,7 @@ async def test_setup_leaves_built_in_integration_unchanged(
     config_entry: MockConfigEntry,
     mock_aiopurpleair: Mock,
 ) -> None:
-    """The built-in integration's entry, device and entity survive our setup.
+    """The built-in integration's entry, device, entity, and issue survive our setup.
 
     They use the same sensor index and entity key as ours. The entity is
     disabled by its integration, the state our entity-defaults pass acts on.
@@ -65,6 +69,17 @@ async def test_setup_leaves_built_in_integration_unchanged(
         device_id=device.id,
         disabled_by=er.RegistryEntryDisabler.INTEGRATION,
     )
+    ir.async_create_issue(
+        hass,
+        "purpleair",
+        "built_in_issue",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="built_in_issue",
+    )
+    issue_registry = ir.async_get(hass)
+    issue = issue_registry.async_get_issue("purpleair", "built_in_issue")
+    assert issue is not None
     entry_before = built_in.as_dict()
 
     assert await hass.config_entries.async_setup(config_entry.entry_id)
@@ -74,6 +89,7 @@ async def test_setup_leaves_built_in_integration_unchanged(
     assert built_in.as_dict() == entry_before
     assert device_registry.async_get(device.id) == device
     assert entity_registry.async_get(entity.entity_id) == entity
+    assert issue_registry.async_get_issue("purpleair", "built_in_issue") == issue
     assert er.async_entries_for_config_entry(entity_registry, config_entry.entry_id)
 
 

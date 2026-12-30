@@ -70,8 +70,8 @@ publishes exactly its own trigger ref. Dependabot pull requests merge themselves
 - **Transfer artifact** - a workflow artifact handing a file between jobs of one run. Here it is
   `release-asset-<branch>-build-release-asset`, which carries `ptr727_purpleair.zip` from the hub task's
   `build-release-asset` job to its `github-release` job. The durable copy lives on the GitHub release.
-- **Shipped version** - NBGV's `SemVer2`, computed from `version.json` (`1.0` floor plus a `versionHeightOffset`
-  of `-1`, so the first release of a floor series is `.0`) plus git height. It is
+- **Shipped version** - NBGV's `SemVer2`, computed from `version.json` plus git height. `version.json` holds a `major.minor` floor and a `versionHeightOffset`
+  of `-1`, so the first release of a floor series is `.0`. It is
   stamped into `manifest.json` at build time and used as the release tag. Independent of the integration's
   own dependency pins (`ptr727-aiopurpleair`) and the HA test-matrix versions.
 - **GitHub App token** - a short-lived installation token from `actions/create-github-app-token`, minted
@@ -187,7 +187,7 @@ derived `Prerelease` flag. Those thread to every consumer via `outputs:` / `need
 (the hub's `build-release-task` calls `get-version-task` once and reads its outputs in both the asset build
 and the release jobs). `main` (the public ref, `publicReleaseRefSpec = ^refs/heads/main$`) builds a clean `X.Y.Z`, and every
 other branch a prerelease `X.Y.Z-g<sha>`. *Keeps the stamped `manifest.json` version and the release tag in
-agreement.* NBGV needs only `version.json` (floor `1.0`, `versionHeightOffset -1`) and git height, so it works although the repo
+agreement.* NBGV needs only `version.json` (its floor and `versionHeightOffset -1`) and git height, so it works although the repo
 builds no .NET assembly. The release's `prerelease` boolean is `branch != 'main'`. Before the zip is built, the hub task's
 `validate-release` job refuses a run where `SemVer2` disagrees with it. A `main` version may carry no `-`,
 and every other branch's version must carry one.
@@ -489,7 +489,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
 - **D3.2 `main` = stable, others = prerelease.** Output: `main` -> `X.Y.Z` (`Prerelease=false`), any other
   branch -> `X.Y.Z-g<sha>` (`Prerelease=true`). `publicReleaseRefSpec` is `^refs/heads/main$`. The GitHub
   release `prerelease` boolean is `branch != 'main'`, which `validate-release` holds in agreement with the version.
-- **D3.3 Version floor + git height.** Output: `version.json` sets the major.minor floor (`1.0`), NBGV
+- **D3.3 Version floor + git height.** Output: `version.json` sets the major.minor floor, NBGV
   appends the git height (adjusted by `versionHeightOffset`, currently `-1`) as the patch, never bumped on a cadence. The NBGV version is stamped into
   `manifest.json` and drives the release tag; it is independent of the integration's `requirements` pins and
   the HA test-matrix versions. The maintainer moves the version by bumping the floor, per `GOVERNANCE.md`
@@ -674,7 +674,7 @@ fact behind each applicable guarantee with a `file:line` citation:
   yields `Check pull request workflow status job` only on a `pull_request` run.
 - **D2:** the publisher `plan` asserts the dispatch ref in `main`/`develop`, and the hub task's `validate-release`
   refuses a `SemVer2` whose `-` segment disagrees with the branch.
-- **D3:** `publicReleaseRefSpec` is `^refs/heads/main$`; `version.json` floor is `1.0`; `manifest.json` is
+- **D3:** `publicReleaseRefSpec` is `^refs/heads/main$`. `version.json` holds a `major.minor` floor. `manifest.json` is
   stamped with the threaded `SemVer2`.
 - **D4:** `publish-release` triggers are `workflow_dispatch` + `schedule` only (no `push`, no
   `PUBLISH_ON_MERGE`). `publish` is gated `github.event_name == 'workflow_dispatch'` and

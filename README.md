@@ -15,7 +15,7 @@ Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This
 | **Your own sensors** | Free to query with their Read Key | Use API points |
 | **Adding a sensor** | Map search, or sensor index | Map search |
 | **Data requested** | Only what enabled entities need, with device details once a day | Every field on every refresh |
-| **Unavailable when** | The request fails, the sensor stops reporting or has no PM data, or its two channels disagree | The request fails |
+| **Unavailable when** | The request fails or leaves the sensor out, the sensor stops reporting or has no PM data, or its two channels disagree | The request fails |
 | **API points** | Balance and usage sensors, with a repair issue when points run low or out | Not shown |
 | **Extra PM2.5 sensors** | EPA-corrected, US AQI, ALT, and averages from 10 minutes to 1 week | None |
 | **Sensor health** | Confidence, channel state, channel flags, and last seen | None |
@@ -135,9 +135,12 @@ Copy `custom_components/ptr727_purpleair/` into your Home Assistant `<config>/cu
 Version 2.0 has a new integration domain, so it does not take over a version 1.0 install.
 
 1. Save your PurpleAir API key and the Read Key of each sensor.
-1. Delete the PurpleAir entry in **Settings -> Devices & services**, remove version 1.0, and restart Home Assistant.
+1. Delete each PurpleAir entry in **Settings -> Devices & services**, remove version 1.0, and restart Home Assistant.
 1. Check that `<config>/custom_components/purpleair/` is gone.
 1. Install version 2.0, then add your API key and sensors.
+1. Check that your automations and dashboards still find their entities. Most default entity IDs stay the same.
+
+The built-in integration can fail to load after the move, because replacing the library of version 1.0 removes files it needs. Updating Home Assistant, or recreating its container, restores them.
 
 <!-- ha-marketplace:exclude-end -->
 
@@ -204,7 +207,7 @@ All field semantics below are verified against the [official API documentation][
 
 ### PM2.5 Mass Concentration
 
-The `PM2.5 mass concentration` sensor returns the API's `pm2.5` field. On the real-time endpoint this field is **already**:
+The **PM2.5** sensor returns the API's `pm2.5` field. On the real-time endpoint this field is **already**:
 
 - indoor-vs-outdoor aware - it uses the CF=1 variant on sensors registered as indoor and the ATM variant on outdoor sensors;
 - downgrade-aware - if one of the two Plantower channels is flagged as degraded, its reading is excluded from the average automatically.
@@ -280,6 +283,7 @@ The breakpoint table and lookup live in `pm25_aqi` in [`sensor.py`][sensor], and
 
 Entities become **unavailable** when any of:
 
+- PurpleAir's response leaves the sensor out, such as a sensor made private with no Read Key entered
 - both PM channels report and the sensor's `confidence` score is below 50 % (the channels disagree too much to trust the average)
 - `channel_state` reports **No PM** (no PM sensor detected at all)
 - `last_seen` is more than 10 minutes behind the coordinator's `data_timestamp_utc` (the sensor has stopped reporting)
@@ -288,7 +292,7 @@ A sensor with one working channel has no second channel to compare, so its `conf
 
 Every entity of the sensor goes unavailable together, **Confidence**, **Channel state**, and **Last seen** included. Their history shows the last values before that.
 
-Each entity logs the change once at `INFO`, with the reason, under the `custom_components.ptr727_purpleair` logger.
+Each entity logs the change once at `INFO`, with the reason, under the `custom_components.ptr727_purpleair` logger. Home Assistant does not show `INFO` messages by default. A sensor can already be unavailable when you look. Then select **Enable debug logging** in the integration's three-dot menu, reload the entry, and wait for the next refresh.
 
 ### API Points and Field Selection
 
@@ -306,7 +310,7 @@ PurpleAir charges API points per **field** per sensor per call. The integration 
 
 Reloading the config entry (**Settings -> Devices & services -> PurpleAir (custom)**, then **Reload** in the three-dot menu) forces an immediate static re-fetch. That is useful after a firmware update or sensor relocation.
 
-**Measured cost** for a default install of **one sensor with the six enabled-by-default entities** (temperature, humidity, pressure, PM1.0/PM2.5/PM10 mass concentrations). Both rows query the same 16 fields (4 availability + 6 default-enabled entity fields + 6 static device fields); the difference is whether the static fields ride along on every refresh or only once per day:
+**Measured cost** for a default install of **one sensor with its default entities**. Both rows query the same 16 fields: 4 availability, 6 default-enabled entity, and 6 static device fields. The difference is whether the static fields ride along on every refresh or only once per day:
 
 | Scenario | Fields per refresh | Refreshes per day | Field-fetches per day |
 | --- | --- | --- | --- |
@@ -341,7 +345,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 - Map search finds public sensors only. Add a private sensor by its index and Read Key.
 - Temperature and humidity are measured inside the sensor housing, so they are not the ambient values.
 - The EPA correction is meant for outdoor sensors.
-- While a sensor is unavailable, its health entities are too. The debug log gives the reason.
+- While a sensor is unavailable, its health entities are too. [Availability Signals][availability-signals] says how to log the reason.
 
 ## Troubleshooting
 
@@ -352,7 +356,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 | Adding a sensor says it was not found, or shows an unexpected error | Check the sensor index, and the Read Key of a private sensor. The Home Assistant log may name the error |
 | Home Assistant asks you to re-authenticate | PurpleAir rejected the API key. Enter a valid one |
 | A repair issue says points are running low or are exhausted | Buy points, or use Read Keys for your own sensors. See [API Points and Field Selection][api-points-and-field-selection] |
-| All entities of one sensor are unavailable | See [Availability Signals][availability-signals] for the causes. The debug log names the one that applies |
+| All entities of one sensor are unavailable | See [Availability Signals][availability-signals] for the causes, and for how to log the one that applies |
 | All sensors are unavailable | PurpleAir could not be reached, or it rejected the request. The Home Assistant log names the error |
 | There is no VOC entity | The sensor has no gas sensor. See [Volatile Organic Compounds][voc] |
 
