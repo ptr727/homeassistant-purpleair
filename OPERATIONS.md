@@ -79,6 +79,8 @@ Bumping the matrix `minimum` is intentional and rare. Do it in one pull request 
 - The version in the header comment of the [`ha-test-matrix`](./.github/actions/ha-test-matrix/action.yml) action, and the reason it gives.
 - Any code that needs the newer API.
 
+The tests in `test_minimum_version.py` fail when `hacs.json`, the badge, or the "Requirements" section differs from the `minimum` slot. Nothing checks the other places, so update those by hand.
+
 Leave the `requirements.txt` `homeassistant==` pin alone, since it tracks `latest-stable` rather than the minimum. Consider raising the base `major.minor` in [`version.json`](./version.json) in the same change, which also adds the `HISTORY.md` entry naming the new line. Dropping older Home Assistant versions breaks users still on them.
 
 ### Test Against the Live API
@@ -171,6 +173,7 @@ The version is derived by [Nerdbank.GitVersioning](https://github.com/dotnet/Ner
 - Each matrix leg also carries an `aiopurpleair` field, set to `minimum` or `pin`. A `minimum` leg replaces the `requirements-test.txt` pin of `ptr727-aiopurpleair` with the `>=` minimum from `manifest.json`. It then runs `mypy --strict` against that minimum before the tests. A `pin` leg keeps the pin. The `minimum` slot runs the minimum library, and `latest-beta` runs the pin. `latest-stable` runs twice, once per library, and its second leg is labeled `latest-stable-min-lib`. That leg tests a venv install, which keeps an old library while it upgrades Home Assistant. The hook runs that type check, since the leg's environment exists only inside the hub's `Unit test job`. On the `minimum` slot's leg it also runs against the minimum Home Assistant, which the hub's own type check does not. A typing failure there but not on `latest-stable-min-lib` points at the minimum Home Assistant.
 - **All three slots gate equally.** There is no `continue-on-error` and no `gating: false` field, so a regression against any of them fails the pull request. The integration is meant to keep up with Home Assistant betas, and a failure is real signal rather than noise.
 - The bump bot, [`check-ha-version.yml`](./.github/workflows/check-ha-version.yml), runs **daily at 06:00 UTC**. It resolves both slots from the `pytest-homeassistant` releases on PyPI. It then opens **one bundled pull request** on the rolling branch `ha-version-bump/matrix` covering whichever slots changed. Bundling is deliberate. In an earlier two-PR design, a beta-clear pull request could auto-merge before the matching stable bump. That left `develop` with a stale stable slot and a null beta until the second landed.
+- **The bump bot's run fails when `pytest-homeassistant` falls behind.** Its last step fails when a stable Home Assistant release newer than the newest stable `pytest-homeassistant` is more than 14 days old. The error names each such release. Until the package catches up, CI tests no newer Home Assistant and every daily run fails. Look for the cause on the package's PyPI page and in its source repository. If the release is only late, wait, since the run passes again once PyPI has it. If the package has stopped or moved, open an issue to change what the matrix installs.
 
 ### Release Flow
 
