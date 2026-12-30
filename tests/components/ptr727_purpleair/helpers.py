@@ -1,7 +1,7 @@
 """The one place tests import or call what upstream leaves untyped."""
 
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import Any, cast
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient
@@ -19,7 +19,7 @@ from pytest_homeassistant.syrupy import (  # pyright: ignore[reportMissingTypeSt
 )
 
 from custom_components.ptr727_purpleair.coordinator import PurpleAirRuntimeData
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, SubentryFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowContext, FlowManager, FlowResult
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -39,6 +39,7 @@ __all__ = [
     "load_fixture",
     "runtime_data",
     "snapshot_platform",
+    "start_subentry_reconfigure",
 ]
 
 type HassClient = Callable[
@@ -59,6 +60,14 @@ async def async_configure[
     return await manager.async_configure(flow_id, user_input)  # pyright: ignore[reportUnknownMemberType]  # homeassistant FlowManager.async_configure takes a bare dict
 
 
+async def start_subentry_reconfigure(
+    hass: HomeAssistant, entry: MockConfigEntry, subentry_id: str
+) -> SubentryFlowResult:
+    """Start a subentry reconfigure flow, whose result MockConfigEntry types as a config flow's."""
+    result = await entry.start_subentry_reconfigure_flow(hass, subentry_id)
+    return cast(SubentryFlowResult, result)
+
+
 async def get_diagnostics(
     hass: HomeAssistant, hass_client: HassClient, config_entry: ConfigEntry
 ) -> JsonObjectType:
@@ -68,7 +77,8 @@ async def get_diagnostics(
 
 def runtime_data(entry: MockConfigEntry) -> PurpleAirRuntimeData:
     """Return the entry's runtime data with its real type, not MockConfigEntry's Any."""
-    return entry.runtime_data
+    data: PurpleAirRuntimeData = entry.runtime_data
+    return data
 
 
 async def async_update_data[_DataT](
@@ -78,9 +88,9 @@ async def async_update_data[_DataT](
     return await coordinator._async_update_data()  # noqa: SLF001  # pyright: ignore[reportPrivateUsage]  # homeassistant DataUpdateCoordinator._async_update_data is the protected update hook
 
 
-def clear_data[_DataT](coordinator: DataUpdateCoordinator[_DataT]) -> None:
-    """Return the coordinator to its state before the first refresh."""
-    coordinator.data = None  # pyright: ignore[reportAttributeAccessIssue]  # homeassistant DataUpdateCoordinator.data is typed as never None
+def clear_data(coordinator: DataUpdateCoordinator[Any]) -> None:
+    """Return the coordinator to its state before the first refresh, which its type leaves out."""
+    coordinator.data = None
 
 
 def approx(expected: float | None, *, rel: float | None = None) -> object:
