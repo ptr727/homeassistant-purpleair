@@ -1,12 +1,10 @@
 # Publishing model: dispatch-only.
-# HACS pulls every new GitHub Release, so merges never publish and the maintainer ships on demand.
+# The Marketplace offers every new GitHub Release, so merges never publish and the maintainer ships on demand.
 name: Publish project release action
 
 on:
-  # Releases are dispatch-only - merges never publish (HACS is a pull model;
-  # the maintainer ships on demand). Dispatch from main cuts a STABLE release
-  # (clean NBGV SemVer); dispatch from develop cuts a PRERELEASE (NBGV appends
-  # -gSHA so successive prereleases never collide on the same tag).
+  # A dispatch from main cuts a stable release with a clean NBGV version.
+  # A dispatch from develop cuts a prerelease, where NBGV appends -gSHA so tags never collide.
   workflow_dispatch: {}
   # The weekly schedule RETESTS the shipped main against the latest HA matrix
   # and STOPS - it never publishes. It is the publisher-side complement to

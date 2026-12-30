@@ -15,8 +15,8 @@ assumes. Each guarantee names the **failure it prevents**, so the reason survive
 ## 0. The model at a glance
 
 homeassistant-purpleair ships **one target**, a **Home Assistant custom integration**. It is distributed
-through the Home Assistant Marketplace ([HACS][hacs]) as a zip release. The integration's Python lives in
-[`custom_components/ptr727_purpleair/`][integration-dir]. There is no compiled artifact. HACS is a
+through the Home Assistant Marketplace, the built-in [HACS][hacs], as a zip release. The integration's Python lives in
+[`custom_components/ptr727_purpleair/`][integration-dir]. There is no compiled artifact. The Marketplace is a
 **pull** distributor, installing from a GitHub Release asset. So releasing is **dispatch-only**. A
 maintainer ships on demand, and ordinary merges never publish. Two workflows do the publishing work, plus a
 daily tracker that keeps the test matrix current:

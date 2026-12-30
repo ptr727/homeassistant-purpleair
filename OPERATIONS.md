@@ -106,7 +106,7 @@ Edit [`.github/dependabot.yml`](./.github/dependabot.yml). Do not add `homeassis
 
 ## Backup and Recovery
 
-The repository is the artifact, and GitHub holds the only copy that matters. Published GitHub Releases are what HACS installs from, so a bad release is superseded by the next dispatch rather than edited in place. The local `config/` directory is development state that `scripts/init-config` re-seeds, and deleting it loses nothing the repository needs, though see "Configuration Layout" for what it holds.
+The repository is the artifact, and GitHub holds the only copy that matters. The Marketplace installs from published GitHub Releases. A bad release is therefore superseded by the next dispatch rather than edited in place. The local `config/` directory is development state that `scripts/init-config` re-seeds, and deleting it loses nothing the repository needs, though see "Configuration Layout" for what it holds.
 
 ## Logs and Debugging
 

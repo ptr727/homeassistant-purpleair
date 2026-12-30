@@ -32,7 +32,7 @@ Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This
 [![Build Status][buildstatus-shield]][actions-link]\
 [![Last Commit][lastcommit-shield]][commits-link]\
 [![Coverage][coverage-shield]][coverage-link]\
-[![HACS Custom][hacs-shield]][hacs-link]\
+[![Marketplace Custom Repository][marketplace-shield]][install-link]\
 [![Quality Scale][qualityscale-shield]][qualityscale]\
 [![Home Assistant][haversion-shield]][haversion-link]
 
@@ -328,7 +328,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [GitHub Actions][github-actions-link]: CI and automation runner.
 - [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
 - [GitHub Dependabot][github-dependabot-link]: Dependency update bot.
-- [HACS][hacs-xyz-link]: Community store for Home Assistant custom integrations, now built in as the Marketplace.
+- [HACS][hacs-xyz-link]: Community store for Home Assistant custom integrations, built into Home Assistant as the Marketplace.
 - [hassfest][hassfest-link]: Home Assistant integration validator.
 - [Home Assistant][home-assistant-link]: Home automation platform.
 - [jq][jq-link]: JSON processor.
@@ -372,11 +372,11 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 [buildstatus-shield]: https://img.shields.io/github/actions/workflow/status/ptr727/homeassistant-purpleair/publish-release.yml?event=schedule&logo=github&label=Build%20Status
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-purpleair?logo=codecov&label=Coverage
-[hacs-shield]: https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&label=HACS
-[install-shield]: https://my.home-assistant.io/badges/hacs_repository.svg
 [haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5?logo=homeassistant
+[install-shield]: https://my.home-assistant.io/badges/hacs_repository.svg
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-purpleair?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/homeassistant-purpleair?label=License
+[marketplace-shield]: https://img.shields.io/badge/Marketplace-Custom_Repository-41BDF5?logo=homeassistantcommunitystore
 [prereleaseversion-shield]: https://img.shields.io/github/v/release/ptr727/homeassistant-purpleair?include_prereleases&filter=*-g*&label=GitHub%20Pre-Release&logo=github&color=orange
 [qualityscale-shield]: https://img.shields.io/badge/Quality_Scale-Platinum-9C27B0?logo=homeassistant
 [releaseversion-shield]: https://img.shields.io/github/v/release/ptr727/homeassistant-purpleair?logo=github&label=GitHub%20Release
@@ -425,7 +425,6 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [ha-core-components-link]: https://github.com/home-assistant/core/tree/dev/homeassistant/components/purpleair
 [ha-core-pr-link]: https://github.com/home-assistant/core/pull/140901
 [ha-purpleair-link]: https://www.home-assistant.io/integrations/purpleair/
-[hacs-link]: https://github.com/hacs/integration
 [hacs-xyz-link]: https://hacs.xyz/
 [hassfest-link]: https://github.com/home-assistant/actions
 [haversion-link]: https://www.home-assistant.io/blog/categories/release-notes/
