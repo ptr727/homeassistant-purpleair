@@ -211,6 +211,50 @@ async def test_reconfigure(
     assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
 
 
+async def test_keys_are_masked(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+) -> None:
+    """Every form that asks for a key uses a password field."""
+    flow = hass.config_entries.flow
+    subentries = hass.config_entries.subentries
+    add_sensor = await subentries.async_init(
+        (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
+    )
+    forms = {
+        "user": await flow.async_init(DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}),
+        "reauth": await config_entry.start_reauth_flow(hass),
+        "reconfigure": await config_entry.start_reconfigure_flow(hass),
+        "add sensor": await async_configure(
+            subentries,
+            add_sensor[CONF_FLOW_ID],
+            user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
+        ),
+        "reconfigure sensor": await config_entry.start_subentry_reconfigure_flow(
+            hass, config_subentry.subentry_id
+        ),
+    }
+
+    key_fields: dict[str, list[tuple[str, str]]] = {}
+    for name, form in forms.items():
+        data_schema = form.get("data_schema")
+        assert data_schema is not None
+        key_fields[name] = [
+            (str(field), selector.config["type"])
+            for field, selector in data_schema.schema.items()
+            if field in (CONF_API_KEY, CONF_SENSOR_READ_KEY)
+        ]
+    assert key_fields == {
+        "user": [(CONF_API_KEY, "password")],
+        "reauth": [(CONF_API_KEY, "password")],
+        "reconfigure": [(CONF_API_KEY, "password")],
+        "add sensor": [(CONF_SENSOR_READ_KEY, "password")],
+        "reconfigure sensor": [(CONF_SENSOR_READ_KEY, "password")],
+    }
+
+
 async def test_reconfigure_same_key(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
@@ -896,6 +940,48 @@ async def test_create_from_index(
     }
 
 
+async def test_add_sensor_index_drops_rejected_read_key(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    setup_config_entry: None,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+) -> None:
+    """Blanking a rejected Read Key adds the sensor without one."""
+    result = await hass.config_entries.subentries.async_init(
+        (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
+    )
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
+    )
+    with patch.object(
+        api.sensors,
+        "async_get_sensors",
+        AsyncMock(side_effect=InvalidDataReadKeyError),
+    ):
+        result = await async_configure(
+            hass.config_entries.subentries,
+            result[CONF_FLOW_ID],
+            user_input={
+                CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1,
+                CONF_SENSOR_READ_KEY: "wrong-key",
+            },
+        )
+    assert result.get(CONF_ERRORS) == {CONF_SENSOR_READ_KEY: CONF_INVALID_READ_KEY}
+
+    # The frontend leaves a blank field out.
+    result = await async_configure(
+        hass.config_entries.subentries,
+        result[CONF_FLOW_ID],
+        user_input={CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1},
+    )
+    await hass.async_block_till_done()
+    assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
+    assert result.get(CONF_DATA) == {CONF_SENSOR_INDEX: TEST_SENSOR_INDEX1}
+
+
 async def test_duplicate_sensor(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
@@ -1383,7 +1469,9 @@ async def test_reconfigure_subentry_unchanged_reloads(
         }
     ],
 )
+@pytest.mark.parametrize("blank_input", [{}, {CONF_SENSOR_READ_KEY: ""}])
 async def test_reconfigure_subentry_clear_read_key(
+    blank_input: dict[str, str],
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     config_subentry: ConfigSubentry,
@@ -1391,7 +1479,10 @@ async def test_reconfigure_subentry_clear_read_key(
     mock_aiopurpleair: Mock,
     api: Mock,
 ) -> None:
-    """Test that submitting an empty Read Key clears it from subentry data."""
+    """Test that a blank Read Key clears it from subentry data.
+
+    The frontend leaves a blank field out, and an API client can send "".
+    """
     assert config_subentry.data[CONF_SENSOR_READ_KEY] == TEST_SENSOR_READ_KEY
 
     result = await config_entry.start_subentry_reconfigure_flow(
@@ -1401,11 +1492,15 @@ async def test_reconfigure_subentry_clear_read_key(
     assert result.get(CONF_TYPE) is FlowResultType.FORM
     assert result.get(CONF_STEP_ID) == CONF_RECONFIGURE
 
-    # Empty string clears the Read Key (the user wipes the prefilled field).
+    # The form offers the current key, and the user wipes it.
+    data_schema = result.get("data_schema")
+    assert data_schema is not None
+    (read_key_field,) = data_schema.schema
+    assert read_key_field.description == {"suggested_value": TEST_SENSOR_READ_KEY}
     result = await async_configure(
         hass.config_entries.subentries,
         result[CONF_FLOW_ID],
-        user_input={CONF_SENSOR_READ_KEY: ""},
+        user_input=blank_input,
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.ABORT
@@ -1456,6 +1551,7 @@ async def test_reconfigure_subentry_invalid_read_key(
         (AsyncMock(side_effect=PurpleAirError), {CONF_BASE: CONF_UNKNOWN}),
         (AsyncMock(side_effect=InvalidRequestError), {CONF_BASE: CONF_UNKNOWN}),
         (AsyncMock(side_effect=InvalidApiKeyError), {CONF_BASE: CONF_INVALID_API_KEY}),
+        (AsyncMock(return_value=None), {CONF_BASE: CONF_NO_SENSOR_FOUND}),
     ],
 )
 async def test_reconfigure_subentry_api_errors(

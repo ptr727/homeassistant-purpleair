@@ -49,6 +49,9 @@ from homeassistant.helpers.selector import (
     SelectSelector,  # pyright: ignore[reportUnknownVariableType]  # homeassistant.helpers.selector.SelectSelector is registered as a bare Selector
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,  # pyright: ignore[reportUnknownVariableType]  # homeassistant.helpers.selector.TextSelector is registered as a bare Selector
+    TextSelectorConfig,
+    TextSelectorType,
 )
 from homeassistant.util.unit_conversion import DistanceConverter
 
@@ -92,6 +95,10 @@ CONF_NEARBY_SENSOR_LIST: Final[str] = "nearby_sensor_list"
 # Internal flow-data key for the organization name fetched during initial
 # setup so `_async_get_title` can pick it up without re-hitting the API.
 _FLOW_KEY_ORG_NAME: Final[str] = "organization_name"
+
+_PASSWORD_CONFIG: Final[TextSelectorConfig] = TextSelectorConfig(
+    type=TextSelectorType.PASSWORD
+)
 
 
 class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -252,7 +259,7 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(
                     CONF_API_KEY, default=self._flow_data.get(CONF_API_KEY)
-                ): cv.string,
+                ): TextSelector(_PASSWORD_CONFIG),
             }
         )
 
@@ -666,19 +673,17 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
     @property
     def sensor_index_schema(self) -> vol.Schema:
         """Add sensor index schema."""
-        return vol.Schema(
-            {
-                vol.Required(
-                    CONF_SENSOR_INDEX, default=self._flow_data.get(CONF_SENSOR_INDEX)
-                ): cv.positive_int,
-                vol.Optional(
-                    CONF_SENSOR_READ_KEY,
-                    default=vol.UNDEFINED
-                    if not self._flow_data.get(CONF_SENSOR_READ_KEY)
-                    or len(str(self._flow_data[CONF_SENSOR_READ_KEY])) == 0
-                    else self._flow_data[CONF_SENSOR_READ_KEY],
-                ): cv.string,
-            }
+        return self.add_suggested_values_to_schema(
+            vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SENSOR_INDEX,
+                        default=self._flow_data.get(CONF_SENSOR_INDEX),
+                    ): cv.positive_int,
+                    vol.Optional(CONF_SENSOR_READ_KEY): TextSelector(_PASSWORD_CONFIG),
+                }
+            ),
+            {CONF_SENSOR_READ_KEY: self._flow_data.get(CONF_SENSOR_READ_KEY)},
         )
 
     # Keep in sync with async_step_select_sensor()
@@ -723,17 +728,15 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
         Index stays fixed because changing it would break the subentry's
         unique_id (str(sensor_index)) and detach existing entity history.
         Users wanting a different sensor must delete and re-add.
+
+        The current key is a suggested value rather than a default, because
+        the frontend leaves out a blank field and a default would restore it.
         """
-        current_read_key = self._flow_data.get(CONF_SENSOR_READ_KEY)
-        return vol.Schema(
-            {
-                vol.Optional(
-                    CONF_SENSOR_READ_KEY,
-                    default=vol.UNDEFINED
-                    if not current_read_key or len(str(current_read_key)) == 0
-                    else current_read_key,
-                ): cv.string,
-            }
+        return self.add_suggested_values_to_schema(
+            vol.Schema(
+                {vol.Optional(CONF_SENSOR_READ_KEY): TextSelector(_PASSWORD_CONFIG)}
+            ),
+            {CONF_SENSOR_READ_KEY: self._flow_data.get(CONF_SENSOR_READ_KEY)},
         )
 
     async def async_step_reconfigure(
@@ -766,10 +769,14 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
         if not await self._async_validate_sensor(
             exclude_subentry_id=subentry.subentry_id
         ):
+            # The frontend hides an error on a field the form lacks, and this form has no index field.
             return self.async_show_form(
                 step_id=CONF_RECONFIGURE,
                 data_schema=self.reconfigure_schema,
-                errors=self._errors,
+                errors={
+                    CONF_BASE if field == CONF_SENSOR_INDEX else field: error
+                    for field, error in self._errors.items()
+                },
                 description_placeholders={
                     CONF_SENSOR_INDEX: str(self._flow_data[CONF_SENSOR_INDEX]),
                 },
