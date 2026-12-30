@@ -297,8 +297,11 @@ def test_interrupted_foreground_script_dies_by_the_signal(
     assert not list(checkout.glob("config/*"))
 
 
-def test_setup_kills_a_download_child_that_ignores_sigterm(tmp_path: Path) -> None:
-    """A child ignoring SIGTERM is killed at the bound, and a second signal changes nothing."""
+@pytest.mark.parametrize("stubborn", ["python3", "curl"])
+def test_setup_kills_a_download_child_that_ignores_sigterm(
+    tmp_path: Path, stubborn: str
+) -> None:
+    """A stage of the download ignoring SIGTERM is killed at its bound, and a second signal changes nothing."""
     checkout = _copy_script(tmp_path, "setup")
     pid_file = tmp_path / "stub.pid"
     env = {
@@ -306,8 +309,9 @@ def test_setup_kills_a_download_child_that_ignores_sigterm(tmp_path: Path) -> No
             tmp_path,
             {
                 **STUBS,
-                "python3": '#!/bin/sh\ntrap "" TERM\necho $$ > "$STUB_PID_FILE"\nexec sleep 60\n',
+                stubborn: '#!/bin/sh\ntrap "" TERM\necho $$ > "$STUB_PID_FILE"\nexec sleep 60\n',
             },
+            extra_path=[Path(sys.executable).parent],
         ),
         "STUB_PID_FILE": str(pid_file),
         "STUB_UV_LOG": str(tmp_path / "uv.log"),
@@ -323,7 +327,7 @@ def test_setup_kills_a_download_child_that_ignores_sigterm(tmp_path: Path) -> No
     )
     try:
         stub_pid = int(_wait_for_file(pid_file, timeout=30))
-        process.send_signal(signal.SIGTERM)
+        os.killpg(process.pid, signal.SIGTERM)
         time.sleep(0.5)
         process.send_signal(signal.SIGINT)
         _, stderr = process.communicate(timeout=30)

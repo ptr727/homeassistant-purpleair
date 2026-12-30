@@ -10,6 +10,7 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 from freezegun.api import FrozenDateTimeFactory
+from ptr727_aiopurpleair.const import ChannelState
 from ptr727_aiopurpleair.errors import InvalidApiKeyError, RequestError
 from ptr727_aiopurpleair.models.sensors import GetSensorsResponse
 import pytest
@@ -445,6 +446,49 @@ async def test_firmware_update_reaches_device(
         assert device.sw_version == "8.00"
         assert device.model == "PA-II-ZEN"
         assert len(updates) == 1
+
+
+async def test_unhealthy_sensor_without_health_entities_updates_device(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """New firmware reaches the device although every enabled entity is unavailable."""
+    entity_registry = er.async_get(hass)
+    for key in ("confidence", "channel_state", "last_seen"):
+        entity_id = entity_registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{TEST_SENSOR_INDEX1}-{key}"
+        )
+        assert entity_id is not None
+        entity_registry.async_update_entity(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
+            entity_id, disabled_by=er.RegistryEntryDisabler.USER
+        )
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+
+    sensor = get_sensors_response.data[TEST_SENSOR_INDEX1].model_copy(
+        update={"channel_state": ChannelState.NO_PM, "firmware_version": "8.00"}
+    )
+    response = get_sensors_response.model_copy(
+        update={"data": {TEST_SENSOR_INDEX1: sensor}}
+    )
+    with patch.object(
+        api.sensors, "async_get_sensors", AsyncMock(return_value=response)
+    ):
+        await pass_time(hass, freezer, STATIC_REFRESH_INTERVAL)
+
+    device = sensor_device(hass, config_entry, TEST_SENSOR_INDEX1)
+    states = [
+        state
+        for entity in er.async_entries_for_device(entity_registry, device.id)
+        if (state := hass.states.get(entity.entity_id)) is not None
+    ]
+    assert states
+    assert {state.state for state in states} == {STATE_UNAVAILABLE}
+    assert device.sw_version == "8.00"
 
 
 async def test_unchanged_refresh_leaves_device_registry_alone(
