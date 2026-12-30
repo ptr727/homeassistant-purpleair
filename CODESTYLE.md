@@ -227,8 +227,7 @@ tests/
         test_<module>.py
         conftest.py / const.py / helpers.py
         fixtures/ / snapshots/
-    scripts/
-        test_<script>.py
+    scripts/               # dev-loop script tests
 ```
 
 #### Formatting and Linting
@@ -261,7 +260,7 @@ tests/
 #### Tests
 
 - **`pyproject.toml` `[tool.pytest.ini_options]` configures `pytest`**, with `asyncio_mode = "auto"` and `testpaths = ["tests"]`. Run `scripts/setup` first, which installs `requirements-test.txt` under Home Assistant's `package_constraints.txt`. Tests build on `pytest-homeassistant`.
-- **Integration tests live under `tests/components/ptr727_purpleair/`.** The dev-loop script tests live under `tests/scripts/`, one file per script, named `test_<script>.py`.
+- **Integration tests live under `tests/components/ptr727_purpleair/`.** The dev-loop script tests live under `tests/scripts/`.
 
 #### Versioning
 
