@@ -3,11 +3,13 @@
 import asyncio
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
+from datetime import timedelta
 import logging
 from types import MappingProxyType
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
+from freezegun.api import FrozenDateTimeFactory
 from ptr727_aiopurpleair.errors import InvalidApiKeyError, RequestError
 from ptr727_aiopurpleair.models.sensors import GetSensorsResponse
 import pytest
@@ -24,9 +26,13 @@ from custom_components.ptr727_purpleair.const import (
     SCHEMA_VERSION,
     TITLE,
 )
+from custom_components.ptr727_purpleair.coordinator import (
+    STATIC_REFRESH_INTERVAL,
+    UPDATE_INTERVAL,
+)
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.const import CONF_API_KEY, CONF_SHOW_ON_MAP, STATE_UNAVAILABLE
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -40,7 +46,7 @@ from .const import (
     TEST_SENSOR_INDEX_NO_LOCATION,
     TEST_SENSOR_READ_KEY,
 )
-from .helpers import MockConfigEntry
+from .helpers import MockConfigEntry, async_fire_time_changed, runtime_data
 
 
 def state_of(entry: MockConfigEntry) -> ConfigEntryState:
@@ -335,6 +341,151 @@ async def test_sensor_missing_after_restart_keeps_device_name(
     assert after is not None
     assert after.name == before.name
     assert after.model == before.model
+
+
+def sensor_device(
+    hass: HomeAssistant, entry: MockConfigEntry, sensor_index: int
+) -> dr.DeviceEntry:
+    """Return the device of a sensor."""
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, str(sensor_index)), entry.entry_id
+    )
+    assert device is not None
+    return device
+
+
+def device_updates(
+    hass: HomeAssistant,
+) -> list[Event[dr.EventDeviceRegistryUpdatedData]]:
+    """Return a list that collects every device registry event from now on."""
+    events: list[Event[dr.EventDeviceRegistryUpdatedData]] = []
+
+    @callback
+    def collect(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        events.append(event)
+
+    hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, collect)
+    return events
+
+
+async def pass_time(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, interval: timedelta
+) -> None:
+    """Move time past an interval and let the refresh it causes finish."""
+    freezer.tick(interval + timedelta(seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("name_by_user", [None, "Porch"])
+async def test_late_sensor_fills_in_device(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+    name_by_user: str | None,
+) -> None:
+    """A sensor that arrives with a refresh fills in its device once, and keeps its entity IDs."""
+    add_sensor(hass, config_entry, TEST_SENSOR_INDEX2, "Old Name (567890)")
+    first = {TEST_SENSOR_INDEX1: get_sensors_response.data[TEST_SENSOR_INDEX1]}
+    with patch.object(
+        api.sensors,
+        "async_get_sensors",
+        AsyncMock(return_value=get_sensors_response.model_copy(update={"data": first})),
+    ):
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+    device = sensor_device(hass, config_entry, TEST_SENSOR_INDEX2)
+    assert device.name == "Old Name"
+    dr.async_get(hass).async_update_device(device.id, name_by_user=name_by_user)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
+    updates = device_updates(hass)
+
+    await pass_time(hass, freezer, UPDATE_INTERVAL)
+
+    device = sensor_device(hass, config_entry, TEST_SENSOR_INDEX2)
+    assert device.name == "Test Sensor 2"
+    assert device.name_by_user == name_by_user
+    assert device.model == "PA-II"
+    assert device.hw_version == "2.0+BME280+PMSX003-B+PMSX003-A"
+    assert device.sw_version == "7.02"
+    assert [event.data["action"] for event in updates] == ["update"]
+    entity_id = temperature_id(hass, TEST_SENSOR_INDEX2)
+    assert entity_id == "sensor.old_name_temperature"
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.name == f"{name_by_user or 'Test Sensor 2'} Temperature"
+
+
+async def test_firmware_update_reaches_device(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """New firmware updates the device once, and a sensor that then goes missing clears nothing."""
+    updates = device_updates(hass)
+    sensor = get_sensors_response.data[TEST_SENSOR_INDEX1]
+    for data in (
+        {TEST_SENSOR_INDEX1: sensor.model_copy(update={"firmware_version": "8.00"})},
+        {},
+    ):
+        response = get_sensors_response.model_copy(update={"data": data})
+        with patch.object(
+            api.sensors, "async_get_sensors", AsyncMock(return_value=response)
+        ):
+            await pass_time(hass, freezer, STATIC_REFRESH_INTERVAL)
+
+        device = sensor_device(hass, config_entry, TEST_SENSOR_INDEX1)
+        assert device.sw_version == "8.00"
+        assert device.model == "PA-II-ZEN"
+        assert len(updates) == 1
+
+
+async def test_unchanged_refresh_leaves_device_registry_alone(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Refreshes without new device details cause no device registry event."""
+    updates = device_updates(hass)
+    requests = api.sensors.async_get_sensors.await_count
+
+    await pass_time(hass, freezer, UPDATE_INTERVAL)
+    await pass_time(hass, freezer, STATIC_REFRESH_INTERVAL)
+
+    assert api.sensors.async_get_sensors.await_count == requests + 2
+    assert not updates
+
+
+async def test_update_after_device_removal(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    get_sensors_response: GetSensorsResponse,
+) -> None:
+    """Removing a device stops its entities, so later details neither fail nor bring it back."""
+    sensor = get_sensors_response.data[TEST_SENSOR_INDEX1]
+    changed = sensor.model_copy(update={"firmware_version": "8.00"})
+    device_registry = dr.async_get(hass)
+    device = sensor_device(hass, config_entry, TEST_SENSOR_INDEX1)
+
+    device_registry.async_remove_device(device.id)
+    runtime_data(config_entry).sensors.async_set_updated_data(
+        get_sensors_response.model_copy(update={"data": {TEST_SENSOR_INDEX1: changed}})
+    )
+    await hass.async_block_till_done()
+
+    assert device_registry.async_get(device.id) is None
 
 
 @pytest.mark.parametrize(

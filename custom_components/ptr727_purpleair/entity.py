@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timedelta
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from ptr727_aiopurpleair.const import ChannelState
 from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
@@ -92,9 +92,7 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
         Without a name, Home Assistant names a new device after the config
         entry, and the entity IDs keep that name for good.
         """
-        device = dr.async_get(self.coordinator.hass).async_get_device_by_identifier(
-            (DOMAIN, str(self._sensor_index)), self._entry.entry_id
-        )
+        device = self._registry_device()
         if device is not None and device.name is not None:
             return None
         return next(
@@ -105,6 +103,25 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             ),
             None,
         )
+
+    def _registry_device(self) -> dr.DeviceEntry | None:
+        """Return this sensor's device from the device registry."""
+        return dr.async_get(self.coordinator.hass).async_get_device_by_identifier(
+            (DOMAIN, str(self._sensor_index)), self._entry.entry_id
+        )
+
+    @callback
+    def _update_registry_device(self) -> None:
+        """Write changed device details to the registry, which reads device info only at setup."""
+        details = {
+            key: value
+            for key in ("hw_version", "model", "name", "sw_version")
+            if (value := getattr(self._attr_device_info, key)) is not None
+        }
+        device = self._registry_device()
+        if TYPE_CHECKING:
+            assert device is not None
+        dr.async_get(self.coordinator.hass).async_update_device(device.id, **details)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -132,7 +149,10 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
                         self.unhealthy_reason(),
                     )
                 self._unavailable_logged = False
+            previous = self._attr_device_info
             self.refresh_device_info()
+            if self._attr_device_info != previous:
+                self._update_registry_device()
         super()._handle_coordinator_update()
 
     @property
