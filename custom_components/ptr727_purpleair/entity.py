@@ -11,10 +11,11 @@ from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE, CONF_SHOW_ON_MAP
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, LOGGER
+from .const import CONF_SENSOR_INDEX, DOMAIN, LOGGER
 from .coordinator import (
     PurpleAirConfigEntry,
     PurpleAirDataUpdateCoordinator,
@@ -81,7 +82,29 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             device_info.model = sensor.model
             device_info.name = sensor.name
             device_info.sw_version = sensor.firmware_version
+        elif (name := self._new_device_name()) is not None:
+            device_info.name = name
         self._attr_device_info = device_info
+
+    def _new_device_name(self) -> str | None:
+        """Return the name in the subentry title, or None if the device already has a name.
+
+        Without a name, Home Assistant names a new device after the config
+        entry, and the entity IDs keep that name for good.
+        """
+        device = dr.async_get(self.coordinator.hass).async_get_device_by_identifier(
+            (DOMAIN, str(self._sensor_index)), self._entry.entry_id
+        )
+        if device is not None and device.name is not None:
+            return None
+        return next(
+            (
+                subentry.title.removesuffix(f" ({self._sensor_index})")
+                for subentry in self._entry.subentries.values()
+                if int(subentry.data[CONF_SENSOR_INDEX]) == self._sensor_index
+            ),
+            None,
+        )
 
     @callback
     def _handle_coordinator_update(self) -> None:

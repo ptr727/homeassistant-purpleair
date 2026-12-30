@@ -136,7 +136,9 @@ async def test_options_update_reloads_entry(
     assert config_entry.options == {CONF_SHOW_ON_MAP: False}
 
 
-def add_sensor(hass: HomeAssistant, entry: MockConfigEntry, sensor_index: int) -> None:
+def add_sensor(
+    hass: HomeAssistant, entry: MockConfigEntry, sensor_index: int, title: str
+) -> None:
     """Add a sensor to the entry, as the subentry flow does."""
     hass.config_entries.async_add_subentry(
         entry,
@@ -145,18 +147,23 @@ def add_sensor(hass: HomeAssistant, entry: MockConfigEntry, sensor_index: int) -
                 {CONF_SENSOR_INDEX: sensor_index, CONF_SENSOR_READ_KEY: None}
             ),
             subentry_type=CONF_SENSOR,
-            title=f"Added sensor ({sensor_index})",
+            title=title,
             unique_id=str(sensor_index),
         ),
     )
 
 
-def temperature_of(hass: HomeAssistant, sensor_index: int) -> str:
-    """Return the state of a sensor's temperature entity."""
+def temperature_id(hass: HomeAssistant, sensor_index: int) -> str:
+    """Return the entity ID of a sensor's temperature entity."""
     entity_id = er.async_get(hass).async_get_entity_id(
         "sensor", DOMAIN, f"{sensor_index}-temperature"
     )
     assert entity_id is not None
+    return entity_id
+
+
+def state_value(hass: HomeAssistant, entity_id: str) -> str:
+    """Return the state value of an entity that has to exist."""
     state = hass.states.get(entity_id)
     assert state is not None
     return state.state
@@ -201,11 +208,13 @@ async def test_added_sensor_costs_one_request(
     """Setup sends one data request, and adding a sensor sends one more."""
     assert api.sensors.async_get_sensors.await_count == 1
 
-    add_sensor(hass, config_entry, TEST_SENSOR_INDEX2)
+    add_sensor(hass, config_entry, TEST_SENSOR_INDEX2, "Test Sensor 2 (567890)")
     await hass.async_block_till_done()
 
     assert api.sensors.async_get_sensors.await_count == 2
-    assert float(temperature_of(hass, TEST_SENSOR_INDEX2)) > 0
+    entity_id = temperature_id(hass, TEST_SENSOR_INDEX2)
+    assert entity_id == "sensor.test_sensor_2_temperature"
+    assert float(state_value(hass, entity_id)) > 0
 
 
 async def test_sensors_added_during_reload_get_data(
@@ -215,20 +224,26 @@ async def test_sensors_added_during_reload_get_data(
     setup_config_entry: None,
     api: Mock,
 ) -> None:
-    """Sensors added while a reload waits for its data get values without a further refresh cycle."""
+    """Sensors added while a reload waits for its data get values without a further refresh cycle.
+
+    Their entity IDs are the ones a sensor added at any other time gets.
+    """
     api.sensors.async_get_sensors.reset_mock()
 
     async with held_reload(hass, config_entry, api):
-        add_sensor(hass, config_entry, TEST_SENSOR_INDEX2)
-        add_sensor(hass, config_entry, TEST_SENSOR_INDEX_NO_LOCATION)
+        add_sensor(hass, config_entry, TEST_SENSOR_INDEX2, "Test Sensor 2 (567890)")
+        add_sensor(
+            hass, config_entry, TEST_SENSOR_INDEX_NO_LOCATION, "Test Sensor 3 (678901)"
+        )
 
     assert state_of(config_entry) is ConfigEntryState.LOADED
-    for sensor_index in (
-        TEST_SENSOR_INDEX1,
-        TEST_SENSOR_INDEX2,
-        TEST_SENSOR_INDEX_NO_LOCATION,
+    for sensor_index, entity_id in (
+        (TEST_SENSOR_INDEX1, "sensor.test_sensor_temperature"),
+        (TEST_SENSOR_INDEX2, "sensor.test_sensor_2_temperature"),
+        (TEST_SENSOR_INDEX_NO_LOCATION, "sensor.test_sensor_3_temperature"),
     ):
-        assert float(temperature_of(hass, sensor_index)) > 0
+        assert temperature_id(hass, sensor_index) == entity_id
+        assert float(state_value(hass, entity_id)) > 0
     # The held request, then one reload for each added sensor.
     assert api.sensors.async_get_sensors.await_count == 3
 
@@ -256,22 +271,70 @@ async def test_read_key_changed_during_reload_is_used(
     ]
 
 
-async def test_sensor_missing_from_response_sends_no_extra_request(
+@pytest.mark.parametrize(
+    ("title", "entity_id"),
+    [
+        ("Quiet Sensor (999999)", "sensor.quiet_sensor_temperature"),
+        # The user can edit the title.
+        ("Back Yard", "sensor.back_yard_temperature"),
+    ],
+)
+async def test_sensor_missing_from_first_response(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     config_subentry: ConfigSubentry,
     mock_aiopurpleair: Mock,
     api: Mock,
+    title: str,
+    entity_id: str,
 ) -> None:
-    """A configured sensor that PurpleAir leaves out costs no second request."""
-    add_sensor(hass, config_entry, 999999)
+    """A sensor PurpleAir leaves out costs no second request and is named after its title."""
+    add_sensor(hass, config_entry, 999999, title)
 
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert api.sensors.async_get_sensors.await_count == 1
-    assert temperature_of(hass, 999999) == STATE_UNAVAILABLE
+    assert temperature_id(hass, 999999) == entity_id
+    assert state_value(hass, entity_id) == STATE_UNAVAILABLE
+
+
+async def test_sensor_missing_after_restart_keeps_device_name(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """A device keeps its name, not its subentry's title, when PurpleAir leaves the sensor out."""
+    identifier = (DOMAIN, str(TEST_SENSOR_INDEX1))
+    before = device_registry.async_get_device_by_identifier(
+        identifier, config_entry.entry_id
+    )
+    assert before is not None
+    assert before.name == "Test Sensor"
+    assert not config_subentry.title.startswith("Test Sensor")
+
+    with patch.object(
+        api.sensors,
+        "async_get_sensors",
+        AsyncMock(return_value=get_sensors_response.model_copy(update={"data": {}})),
+    ):
+        assert await hass.config_entries.async_reload(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    entity_id = temperature_id(hass, TEST_SENSOR_INDEX1)
+    assert entity_id == "sensor.test_sensor_temperature"
+    assert state_value(hass, entity_id) == STATE_UNAVAILABLE
+    after = device_registry.async_get_device_by_identifier(
+        identifier, config_entry.entry_id
+    )
+    assert after is not None
+    assert after.name == before.name
+    assert after.model == before.model
 
 
 @pytest.mark.parametrize(

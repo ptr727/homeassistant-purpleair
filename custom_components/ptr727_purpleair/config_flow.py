@@ -364,7 +364,7 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
         """Store the validated API key as data and unique ID, reload, and abort."""
         # HA 2026.12 drops async_update_reload_and_abort() for entries with a listener.
         # The update listener reloads the entry on any change.
-        # Reload here if nothing changed or a failed setup never added the listener.
+        # Reload here if nothing changed or a failed setup left no listener.
         changed = self.hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
             entry,
             data={**entry.data, CONF_API_KEY: self._flow_data[CONF_API_KEY]},
