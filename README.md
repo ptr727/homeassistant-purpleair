@@ -111,7 +111,7 @@ Copy `custom_components/purpleair/` into your Home Assistant `<config>/custom_co
 
 ### 2. Add the Integration in Home Assistant
 
-**Settings -> Devices & Services -> Add Integration -> PurpleAir (custom)** and paste your API key. The entry named **PurpleAir** is the built-in integration.
+**Settings -> Devices & Services -> Add Integration -> PurpleAir (custom)** and paste your API key.
 
 ### 3. Add Sensors
 
@@ -229,7 +229,7 @@ PurpleAir charges API points per **field** per sensor per call. The integration 
 | `AVAILABILITY_FIELDS` | `last_seen`, `confidence`, `channel_state`, `channel_flags` | Every refresh (5 min) |
 | Per-entity fields | e.g. `temperature`, `humidity`, `pm2.5`, `pm2.5_24hour` | Every refresh, only for enabled entities |
 
-Reloading the config entry (**Settings -> Devices & Services -> PurpleAir -> ⋮ -> Reload**) forces an immediate static re-fetch - useful after a firmware update or sensor relocation.
+Reloading the config entry (**Settings -> Devices & Services -> PurpleAir (custom)**, then **Reload** in the three-dot menu) forces an immediate static re-fetch. That is useful after a firmware update or sensor relocation.
 
 **Measured cost** for a default install of **one sensor with the six enabled-by-default entities** (temperature, humidity, pressure, PM1.0/PM2.5/PM10 mass concentrations). Both rows query the same 16 fields (4 availability + 6 default-enabled entity fields + 6 static device fields); the difference is whether the static fields ride along on every refresh or only once per day:
 
@@ -255,7 +255,7 @@ A separate **PurpleAir API points are exhausted** repair issue fires (severity e
 
 If you own a sensor, switching it to use a per-sensor Read Key makes its API queries free. See [PurpleAir community: API points for sensor owners][free-points-link]. This is the recommended remediation when the [low-points repair issue][api-points-and-field-selection] fires on a small account.
 
-In **Settings -> Devices & Services -> PurpleAir**, click ⋮ next to the sensor -> **Configure**, then enter the sensor's Read Key. The integration validates the key against PurpleAir before saving and reloads on success - long-term-statistics history, entity IDs, and devices are preserved (only the sensor's API authentication changes). The same flow can clear an existing Read Key by leaving the field blank, or replace one that's been rotated.
+In **Settings -> Devices & Services -> PurpleAir (custom)**, open the three-dot menu next to the sensor and select **Configure**. Then enter the sensor's Read Key. The integration validates the key against PurpleAir before saving and reloads on success. Only the sensor's API authentication changes, so history, entity IDs, and devices are preserved. The same flow can clear an existing Read Key by leaving the field blank, or replace one that's been rotated.
 
 The Read Key can also be added at sensor-add time for new sensors. See [3. Add Sensors][add-sensors].
 
