@@ -15,7 +15,7 @@ assumes. Each guarantee names the **failure it prevents**, so the reason survive
 ## 0. The model at a glance
 
 homeassistant-purpleair ships **one target**, a **Home Assistant custom integration**. It is distributed
-through the Home Assistant Marketplace, the built-in [HACS][hacs], as a zip release. The integration's Python lives in
+through the Home Assistant Marketplace, which replaced [HACS][hacs], as a zip release. The integration's Python lives in
 [`custom_components/ptr727_purpleair/`][integration-dir]. There is no compiled artifact. The Marketplace is a
 **pull** distributor, installing from a GitHub Release asset. So releasing is **dispatch-only**. A
 maintainer ships on demand, and ordinary merges never publish. Two workflows do the publishing work, plus a
@@ -176,7 +176,7 @@ Choose a model by asking these questions in order, and take the first that answe
 3. Does every code or dependency change to its shipped inputs have to ship, as for a package or a library asset
    consumers take by version? Choose `bot-push`.
 
-This repository is `dispatch-only`. It is a Home Assistant integration that HACS pulls from a GitHub Release, so
+This repository is `dispatch-only`. It is a Home Assistant integration that the Marketplace pulls from a GitHub Release, so
 the maintainer ships on demand and no merge publishes.
 
 ### Versioning: compute once, thread everywhere
@@ -502,7 +502,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   `PUBLISH_ON_MERGE`. The `publish` job is gated `github.event_name == 'workflow_dispatch'`, so the
   schedule **retests and stops**. Which triggers publish is the repository's publishing model, and a Home
   Assistant integration takes `dispatch-only`. *Prevents per-merge release churn and a blind scheduled
-  republish. HACS is a pull model, so the maintainer ships on demand.*
+  republish. The Marketplace is a pull model, so the maintainer ships on demand.*
 - **D4.2 Publish exactly the dispatch branch.** Output: a dispatch publishes only `github.ref_name` -
   `main` -> stable, `develop` -> prerelease, gated by the `plan` job to `main`/`develop`. *Prevents
   publishing the wrong branch.* Under D4.8 the run cancels itself and a new dispatch of the same branch
@@ -527,7 +527,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   runs. *Prevents publishing a tree that would fail the PR gate.*
 - **D4.7 Publishing is keyless and GitHub-native.** Output: the release is created by
   `softprops/action-gh-release` with the run's `contents: write` token; there is **no** NuGet/OIDC or Docker
-  Hub credential. HACS reads the public GitHub Release asset, so no external publish key exists. *Prevents a
+  Hub credential. The Marketplace reads the public GitHub Release asset, so no external publish key exists. *Prevents a
   leaked publish credential (there is none to leak).*
 - **D4.8 A release the token cannot tag is superseded.** Output: `GITHUB_TOKEN` cannot create a tag once
   the branch head carries different `.github/workflows` files than the built commit. Before creating a new tag,

@@ -147,7 +147,7 @@ def _add_entity(
     entry: MockConfigEntry,
     unique_id: str,
     disabled_by: er.RegistryEntryDisabler | None,
-):
+) -> er.RegistryEntry:
     return er.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         DOMAIN,
@@ -163,10 +163,9 @@ async def test_reconcile_entity_defaults_reenables_default_true_entities(
 ) -> None:
     """INTEGRATION-disabled entries flip to None when the current default is True.
 
-    Covers the upgrade gap: PR #87 raised four diagnostics from disabled-by-
-    default to enabled-by-default, but `entity_registry_enabled_default` only
-    applies at first registration. Pre-existing installs would keep the
-    disabled state without this reconciliation.
+    `entity_registry_enabled_default` applies only at first registration.
+    Without this pass, an existing install keeps an entity disabled after a
+    later version turns it on by default.
     """
     entry = MockConfigEntry(
         domain=DOMAIN,
