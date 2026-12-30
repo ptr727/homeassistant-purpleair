@@ -1,17 +1,31 @@
 """PurpleAir init tests."""
 
+import asyncio
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 import logging
-from unittest.mock import Mock
+from types import MappingProxyType
+from typing import Any
+from unittest.mock import AsyncMock, Mock, patch
 
+from ptr727_aiopurpleair.errors import InvalidApiKeyError, RequestError
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse
 import pytest
 
 from custom_components.ptr727_purpleair import (
     async_remove_config_entry_device,
     async_setup,
 )
-from custom_components.ptr727_purpleair.const import DOMAIN, SCHEMA_VERSION, TITLE
+from custom_components.ptr727_purpleair.const import (
+    CONF_SENSOR,
+    CONF_SENSOR_INDEX,
+    CONF_SENSOR_READ_KEY,
+    DOMAIN,
+    SCHEMA_VERSION,
+    TITLE,
+)
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
-from homeassistant.const import CONF_API_KEY, CONF_SHOW_ON_MAP
+from homeassistant.const import CONF_API_KEY, CONF_SHOW_ON_MAP, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     device_registry as dr,
@@ -19,7 +33,13 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 
-from .const import TEST_API_KEY, TEST_SENSOR_INDEX1
+from .const import (
+    TEST_API_KEY,
+    TEST_SENSOR_INDEX1,
+    TEST_SENSOR_INDEX2,
+    TEST_SENSOR_INDEX_NO_LOCATION,
+    TEST_SENSOR_READ_KEY,
+)
 from .helpers import MockConfigEntry
 
 
@@ -114,6 +134,172 @@ async def test_options_update_reloads_entry(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert config_entry.options == {CONF_SHOW_ON_MAP: False}
+
+
+def add_sensor(hass: HomeAssistant, entry: MockConfigEntry, sensor_index: int) -> None:
+    """Add a sensor to the entry, as the subentry flow does."""
+    hass.config_entries.async_add_subentry(
+        entry,
+        ConfigSubentry(
+            data=MappingProxyType(
+                {CONF_SENSOR_INDEX: sensor_index, CONF_SENSOR_READ_KEY: None}
+            ),
+            subentry_type=CONF_SENSOR,
+            title=f"Added sensor ({sensor_index})",
+            unique_id=str(sensor_index),
+        ),
+    )
+
+
+def temperature_of(hass: HomeAssistant, sensor_index: int) -> str:
+    """Return the state of a sensor's temperature entity."""
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{sensor_index}-temperature"
+    )
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    return state.state
+
+
+@asynccontextmanager
+async def held_reload(
+    hass: HomeAssistant, entry: MockConfigEntry, api: Mock
+) -> AsyncGenerator[None]:
+    """Reload the entry, and run the body while the first data request waits."""
+    get_sensors: Callable[..., Any] = api.sensors.async_get_sensors.side_effect
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def held_get_sensors(*args: Any, **kwargs: Any) -> GetSensorsResponse:
+        started.set()
+        await release.wait()
+        response: GetSensorsResponse = await get_sensors(*args, **kwargs)
+        return response
+
+    with patch.object(api.sensors.async_get_sensors, "side_effect", held_get_sensors):
+        reload = hass.async_create_task(
+            hass.config_entries.async_reload(entry.entry_id)
+        )
+        # Bounded so a reload that sends no request fails rather than hangs.
+        async with asyncio.timeout(5):
+            await started.wait()
+        assert entry.state is ConfigEntryState.SETUP_IN_PROGRESS
+        yield
+        release.set()
+        assert await reload
+        await hass.async_block_till_done()
+
+
+async def test_added_sensor_costs_one_request(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+) -> None:
+    """Setup sends one data request, and adding a sensor sends one more."""
+    assert api.sensors.async_get_sensors.await_count == 1
+
+    add_sensor(hass, config_entry, TEST_SENSOR_INDEX2)
+    await hass.async_block_till_done()
+
+    assert api.sensors.async_get_sensors.await_count == 2
+    assert float(temperature_of(hass, TEST_SENSOR_INDEX2)) > 0
+
+
+async def test_sensors_added_during_reload_get_data(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+) -> None:
+    """Sensors added while a reload waits for its data get values without a further refresh cycle."""
+    api.sensors.async_get_sensors.reset_mock()
+
+    async with held_reload(hass, config_entry, api):
+        add_sensor(hass, config_entry, TEST_SENSOR_INDEX2)
+        add_sensor(hass, config_entry, TEST_SENSOR_INDEX_NO_LOCATION)
+
+    assert state_of(config_entry) is ConfigEntryState.LOADED
+    for sensor_index in (
+        TEST_SENSOR_INDEX1,
+        TEST_SENSOR_INDEX2,
+        TEST_SENSOR_INDEX_NO_LOCATION,
+    ):
+        assert float(temperature_of(hass, sensor_index)) > 0
+    # The held request, then one reload for each added sensor.
+    assert api.sensors.async_get_sensors.await_count == 3
+
+
+async def test_read_key_changed_during_reload_is_used(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+) -> None:
+    """A read key set while a reload waits for its data is sent without a further refresh cycle."""
+    async with held_reload(hass, config_entry, api):
+        hass.config_entries.async_update_subentry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
+            config_entry,
+            config_subentry,
+            data={
+                **config_subentry.data,
+                CONF_SENSOR_READ_KEY: TEST_SENSOR_READ_KEY,
+            },
+        )
+
+    assert api.sensors.async_get_sensors.await_args.kwargs["read_keys"] == [
+        TEST_SENSOR_READ_KEY
+    ]
+
+
+async def test_sensor_missing_from_response_sends_no_extra_request(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+) -> None:
+    """A configured sensor that PurpleAir leaves out costs no second request."""
+    add_sensor(hass, config_entry, 999999)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert api.sensors.async_get_sensors.await_count == 1
+    assert temperature_of(hass, 999999) == STATE_UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [
+        (RequestError("offline"), ConfigEntryState.SETUP_RETRY),
+        (InvalidApiKeyError("rejected"), ConfigEntryState.SETUP_ERROR),
+    ],
+)
+async def test_failed_setup_removes_update_listener(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+    error: Exception,
+    state: ConfigEntryState,
+) -> None:
+    """A failed setup leaves no listener, and the next setup adds only one."""
+    with patch.object(api.sensors, "async_get_sensors", AsyncMock(side_effect=error)):
+        assert not await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+    assert config_entry.state is state
+    assert not config_entry.update_listeners
+
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(config_entry.update_listeners) == 1
 
 
 async def test_remove_config_entry_device_blocks_active_sensor(

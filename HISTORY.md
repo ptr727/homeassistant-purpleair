@@ -18,6 +18,7 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
   - The logger is `custom_components.ptr727_purpleair`, and the release file is `ptr727_purpleair.zip`. Update any `logger:` setting that names the old one.
   - The setup forms hide the API key and the sensor read keys.
   - Fixed clearing a sensor read key. Leaving the field blank kept the old key.
+  - Fixed a sensor added right after another one staying unavailable for up to 5 minutes. A sensor or setting changed while the integration loads now takes effect at once.
   - **Confidence**, **Channel state**, **Channel flags**, and **Last seen** stay available while PurpleAir returns the sensor, so they show why other entities are unavailable.
   - The README covers requirements, every entity, known limitations, troubleshooting, and removal.
 

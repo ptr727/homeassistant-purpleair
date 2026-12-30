@@ -40,6 +40,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: PurpleAirConfigEntry) ->
         sensors=sensors_coordinator,
         organization=organization_coordinator,
     )
+    # Registered before the first request, so a change made while setup still runs also reloads the entry.
+    # That reload waits for this setup to finish.
+    entry.async_on_unload(entry.add_update_listener(async_update_listener))
 
     await sensors_coordinator.async_setup()
     await sensors_coordinator.async_config_entry_first_refresh()
@@ -50,8 +53,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: PurpleAirConfigEntry) ->
     entry.async_on_unload(organization_coordinator.async_add_listener(lambda: None))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    entry.async_on_unload(entry.add_update_listener(async_update_listener))
 
     return True
 
