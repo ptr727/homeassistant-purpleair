@@ -1,15 +1,23 @@
 """PurpleAir init tests."""
 
 import logging
+from unittest.mock import Mock
 
 import pytest
 
-from custom_components.purpleair import async_remove_config_entry_device, async_setup
-from custom_components.purpleair.const import DOMAIN, SCHEMA_VERSION, TITLE
+from custom_components.ptr727_purpleair import (
+    async_remove_config_entry_device,
+    async_setup,
+)
+from custom_components.ptr727_purpleair.const import DOMAIN, SCHEMA_VERSION, TITLE
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.const import CONF_API_KEY, CONF_SHOW_ON_MAP
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 
 from .const import TEST_API_KEY, TEST_SENSOR_INDEX1
 from .helpers import MockConfigEntry
@@ -27,6 +35,62 @@ async def test_load_unload(
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_setup_leaves_built_in_integration_unchanged(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_aiopurpleair: Mock,
+) -> None:
+    """The built-in integration's entry, device, entity, and issue survive our setup.
+
+    They use the same sensor index and entity key as ours. The entity is
+    disabled by its integration, the state our entity-defaults pass acts on.
+    """
+    built_in = MockConfigEntry(
+        domain="purpleair",
+        version=1,
+        data={CONF_API_KEY: TEST_API_KEY},
+        options={"sensor_indices": [TEST_SENSOR_INDEX1]},
+        title="PurpleAir",
+    )
+    built_in.add_to_hass(hass)
+    device_registry = dr.async_get(hass)
+    entity_registry = er.async_get(hass)
+    device = device_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
+        config_entry_id=built_in.entry_id,
+        identifiers={("purpleair", str(TEST_SENSOR_INDEX1))},
+    )
+    entity = entity_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
+        "sensor",
+        "purpleair",
+        f"{TEST_SENSOR_INDEX1}-last_seen",
+        config_entry=built_in,
+        device_id=device.id,
+        disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+    )
+    ir.async_create_issue(
+        hass,
+        "purpleair",
+        "built_in_issue",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="built_in_issue",
+    )
+    issue_registry = ir.async_get(hass)
+    issue = issue_registry.async_get_issue("purpleair", "built_in_issue")
+    assert issue is not None
+    entry_before = built_in.as_dict()
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert built_in.as_dict() == entry_before
+    assert device_registry.async_get(device.id) == device
+    assert entity_registry.async_get(entity.entity_id) == entity
+    assert issue_registry.async_get_issue("purpleair", "built_in_issue") == issue
+    assert er.async_entries_for_config_entry(entity_registry, config_entry.entry_id)
 
 
 async def test_options_update_reloads_entry(
@@ -155,7 +219,7 @@ async def test_reconcile_entity_defaults_preserves_user_disabled(
         er.RegistryEntryDisabler.USER,
     )
 
-    with caplog.at_level(logging.DEBUG, logger="custom_components.purpleair"):
+    with caplog.at_level(logging.DEBUG, logger="custom_components.ptr727_purpleair"):
         assert await async_setup(hass, {})
         await hass.async_block_till_done()
 
@@ -193,7 +257,7 @@ async def test_reconcile_entity_defaults_preserves_default_false_entities(
         er.RegistryEntryDisabler.INTEGRATION,
     )
 
-    with caplog.at_level(logging.DEBUG, logger="custom_components.purpleair"):
+    with caplog.at_level(logging.DEBUG, logger="custom_components.ptr727_purpleair"):
         assert await async_setup(hass, {})
         await hass.async_block_till_done()
 
@@ -230,7 +294,7 @@ async def test_reconcile_entity_defaults_logs_info_on_reenable(
         er.RegistryEntryDisabler.INTEGRATION,
     )
 
-    with caplog.at_level(logging.INFO, logger="custom_components.purpleair"):
+    with caplog.at_level(logging.INFO, logger="custom_components.ptr727_purpleair"):
         assert await async_setup(hass, {})
         await hass.async_block_till_done()
 
@@ -263,7 +327,7 @@ async def test_reconcile_entity_defaults_logs_debug_on_skip_default_false(
         er.RegistryEntryDisabler.INTEGRATION,
     )
 
-    with caplog.at_level(logging.DEBUG, logger="custom_components.purpleair"):
+    with caplog.at_level(logging.DEBUG, logger="custom_components.ptr727_purpleair"):
         assert await async_setup(hass, {})
         await hass.async_block_till_done()
 
@@ -293,7 +357,7 @@ async def test_reconcile_entity_defaults_logs_debug_scan_summary(
         er.RegistryEntryDisabler.INTEGRATION,
     )
 
-    with caplog.at_level(logging.DEBUG, logger="custom_components.purpleair"):
+    with caplog.at_level(logging.DEBUG, logger="custom_components.ptr727_purpleair"):
         assert await async_setup(hass, {})
         await hass.async_block_till_done()
 

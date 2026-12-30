@@ -8,9 +8,9 @@ from datetime import datetime
 from math import isnan
 from typing import Final
 
-from aiopurpleair.const import ChannelFlag, ChannelState
-from aiopurpleair.models.organizations import GetOrganizationResponse
-from aiopurpleair.models.sensors import SensorModel
+from ptr727_aiopurpleair.const import ChannelFlag, ChannelState
+from ptr727_aiopurpleair.models.organizations import GetOrganizationResponse
+from ptr727_aiopurpleair.models.sensors import SensorModel
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,

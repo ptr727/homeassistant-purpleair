@@ -6,9 +6,10 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Final
 
-from aiopurpleair.api import API
-from aiopurpleair.endpoints.sensors import NearbySensorResult
-from aiopurpleair.errors import (
+import probatio as vol
+from ptr727_aiopurpleair.api import API
+from ptr727_aiopurpleair.endpoints.sensors import NearbySensorResult
+from ptr727_aiopurpleair.errors import (
     ApiDisabledError,
     ApiKeyTypeMismatchError,
     InvalidApiKeyError,
@@ -18,9 +19,8 @@ from aiopurpleair.errors import (
     PurpleAirError,
     RequestError,
 )
-from aiopurpleair.models.keys import GetKeysResponse
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
-import probatio as vol
+from ptr727_aiopurpleair.models.keys import GetKeysResponse
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.config_entries import (
     ConfigEntry,

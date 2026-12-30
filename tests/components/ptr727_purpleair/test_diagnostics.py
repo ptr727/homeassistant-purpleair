@@ -6,7 +6,10 @@ import pytest
 from syrupy.assertion import SnapshotAssertion
 from syrupy.filters import props
 
-from custom_components.purpleair.const import CONF_SENSOR_INDEX, CONF_SENSOR_READ_KEY
+from custom_components.ptr727_purpleair.const import (
+    CONF_SENSOR_INDEX,
+    CONF_SENSOR_READ_KEY,
+)
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import HomeAssistant
 

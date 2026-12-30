@@ -25,8 +25,11 @@ def no_deprecated_usage_reported(
         message
         for when in ("setup", "call", "teardown")
         for record in caplog.get_records(when)
-        if "Detected that custom integration 'purpleair'"
+        if "Detected that custom integration 'ptr727_purpleair'"
         in (message := record.getMessage())
-        or (message.startswith("The deprecated ") and " from purpleair." in message)
+        or (
+            message.startswith("The deprecated ")
+            and " from ptr727_purpleair." in message
+        )
     ]
     assert not reports

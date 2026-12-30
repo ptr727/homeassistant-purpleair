@@ -34,7 +34,7 @@ config:
 logger:
   default: info
   logs:
-    custom_components.purpleair: debug
+    custom_components.ptr727_purpleair: debug
 YAML
     echo "Seeded minimal config/configuration.yaml"
 fi

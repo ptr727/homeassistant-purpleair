@@ -31,7 +31,7 @@ Each script is wired as a VS Code task in [.vscode/tasks.json](.vscode/tasks.jso
 ## Run and debug Home Assistant
 
 - **Run:** `scripts/develop` (or the **Develop: Run Home Assistant** task) boots HA against `./config` with the integration loaded. Open the forwarded port **8123** for the web UI.
-- **Debug:** press **F5** (**Home Assistant (debug)** in [.vscode/launch.json](.vscode/launch.json)) to run HA under the debugger - breakpoints in `custom_components/purpleair/` hit, `PYTHONPATH` and the editable `ptr727-aiopurpleair` are preserved, and `./config` is created on first run.
+- **Debug:** press **F5** (**Home Assistant (debug)** in [.vscode/launch.json](.vscode/launch.json)) to run HA under the debugger. Breakpoints in `custom_components/ptr727_purpleair/` hit. `PYTHONPATH` and the editable `ptr727-aiopurpleair` are preserved, and `./config` is created on first run.
 
 On first run HA is seeded with a **minimal config** ([`scripts/init-config`](scripts/init-config)). `default_config` is left out on purpose. Its camera, stream, bluetooth, and cloud dependencies aren't installed in the devcontainer, and developing one integration doesn't need them. Once HA is up, add the integration from **Settings -> Devices & Services -> Add Integration -> PurpleAir (custom)**.
 

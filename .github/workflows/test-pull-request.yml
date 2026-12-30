@@ -79,7 +79,7 @@ jobs:
       test-matrix: ${{ needs.read-versions.outputs.matrix }}
 
   # Never publishes and never uploads (D1.4): smoke: true disables every publish path in build-release-task.
-  # Smoke mode builds purpleair.zip through the build-release-asset hook.
+  # Smoke mode builds ptr727_purpleair.zip through the build-release-asset hook.
   smoke-build:
     name: Smoke build job
     needs: [changes]

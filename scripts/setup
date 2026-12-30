@@ -335,7 +335,7 @@ signal.signal(signal.SIGINT, signal.SIG_DFL)
 from importlib.metadata import version
 from packaging.requirements import Requirement
 from packaging.version import Version
-manifest = json.loads(pathlib.Path("custom_components/purpleair/manifest.json").read_text())
+manifest = json.loads(pathlib.Path("custom_components/ptr727_purpleair/manifest.json").read_text())
 req = next(
     r for r in map(Requirement, manifest["requirements"]) if r.name == "ptr727-aiopurpleair"
 )

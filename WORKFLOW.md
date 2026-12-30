@@ -14,10 +14,10 @@ assumes. Each guarantee names the **failure it prevents**, so the reason survive
 
 ## 0. The model at a glance
 
-homeassistant-purpleair ships **one target**: a **Home Assistant custom integration** distributed through
-the Home Assistant Marketplace ([HACS][hacs]) as a zip release. The integration's Python lives in
-[`custom_components/purpleair/`][integration-dir]. There is no compiled artifact. HACS is a
-**pull** distributor - it installs from a GitHub Release asset - so releasing is **dispatch-only**: a
+homeassistant-purpleair ships **one target**, a **Home Assistant custom integration**. It is distributed
+through the Home Assistant Marketplace, the built-in [HACS][hacs], as a zip release. The integration's Python lives in
+[`custom_components/ptr727_purpleair/`][integration-dir]. There is no compiled artifact. The Marketplace is a
+**pull** distributor, installing from a GitHub Release asset. So releasing is **dispatch-only**. A
 maintainer ships on demand, and ordinary merges never publish. Two workflows do the publishing work, plus a
 daily tracker that keeps the test matrix current:
 
@@ -47,7 +47,7 @@ publishes exactly its own trigger ref. Dependabot pull requests merge themselves
   orchestrator that an event or a person starts.
 - **Reusable workflow (task)** - a `workflow_call` workflow invoked through a `uses:` reference, never
   triggered directly. File ends in `-task.yml`.
-- **Target** - the one shipped output: the **HACS zip** `purpleair.zip`. The hub's `build-release-task.yml`,
+- **Target** - the one shipped output: the **HACS zip** `ptr727_purpleair.zip`. The hub's `build-release-task.yml`,
   reached by pin, builds it through this repo's
   [`build-release-asset`][build-release-asset] hook and attaches it to a GitHub
   Release.
@@ -60,18 +60,18 @@ publishes exactly its own trigger ref. Dependabot pull requests merge themselves
   `.github/ha-test-versions.json` at run time. Each caller's `read-versions` job runs it, and the caller's
   `validate` job passes the legs to the validate task as its `test-matrix` input. The task calls the
   [`install-test-deps`][install-test-deps] hook once per leg.
-- **No-publish build** - a build of `purpleair.zip` that proves the release pipeline still produces a valid
+- **No-publish build** - a build of `ptr727_purpleair.zip` that proves the release pipeline still produces a valid
   HACS zip, with no upload and no release. CI's `smoke-build` job drives it through the hub task's
   `smoke: true` input. The publisher runs no smoke build, since its `publish` job builds the zip for real.
-- **HACS zip** - `purpleair.zip` with the integration's files **at the archive root** (`manifest.json`,
-  `__init__.py`, ...), no `purpleair/` wrapper - the layout HACS requires when `hacs.json` sets
-  `zip_release: true` + `filename`, since HACS extracts the asset directly into
+- **HACS zip** - `ptr727_purpleair.zip` with the integration's files **at the archive root**
+  (`manifest.json`, `__init__.py`, ...), and no `ptr727_purpleair/` wrapper. HACS requires that layout
+  when `hacs.json` sets `zip_release: true` + `filename`. It extracts the asset directly into
   `<config>/custom_components/<domain>/`. The build asserts this layout and fails on a regression.
 - **Transfer artifact** - a workflow artifact handing a file between jobs of one run. Here it is
-  `release-asset-<branch>-build-release-asset`, which carries `purpleair.zip` from the hub task's
+  `release-asset-<branch>-build-release-asset`, which carries `ptr727_purpleair.zip` from the hub task's
   `build-release-asset` job to its `github-release` job. The durable copy lives on the GitHub release.
-- **Shipped version** - NBGV's `SemVer2`, computed from `version.json` (`1.0` floor plus a `versionHeightOffset`
-  of `-1`, so the first release of a floor series is `.0`) plus git height. It is
+- **Shipped version** - NBGV's `SemVer2`, computed from `version.json` plus git height. `version.json` holds a `major.minor` floor and a `versionHeightOffset`
+  of `-1`, so the first release of a floor series is `.0`. It is
   stamped into `manifest.json` at build time and used as the release tag. Independent of the integration's
   own dependency pins (`ptr727-aiopurpleair`) and the HA test-matrix versions.
 - **GitHub App token** - a short-lived installation token from `actions/create-github-app-token`, minted
@@ -187,7 +187,7 @@ derived `Prerelease` flag. Those thread to every consumer via `outputs:` / `need
 (the hub's `build-release-task` calls `get-version-task` once and reads its outputs in both the asset build
 and the release jobs). `main` (the public ref, `publicReleaseRefSpec = ^refs/heads/main$`) builds a clean `X.Y.Z`, and every
 other branch a prerelease `X.Y.Z-g<sha>`. *Keeps the stamped `manifest.json` version and the release tag in
-agreement.* NBGV needs only `version.json` (floor `1.0`, `versionHeightOffset -1`) and git height, so it works although the repo
+agreement.* NBGV needs only `version.json` (its floor and `versionHeightOffset -1`) and git height, so it works although the repo
 builds no .NET assembly. The release's `prerelease` boolean is `branch != 'main'`. Before the zip is built, the hub task's
 `validate-release` job refuses a run where `SemVer2` disagrees with it. A `main` version may carry no `-`,
 and every other branch's version must carry one.
@@ -197,8 +197,8 @@ and every other branch's version must carry one.
 The hub's `build-release-task` versions once and runs `validate-release` before any build. Its
 `build-release-asset` job then runs this repo's hook, which stamps `manifest.json` with the NBGV `SemVer2`.
 The checked-in value is the all-zero placeholder version, and the rewrite is on the runner only, with no commit.
-The hook zips `custom_components/purpleair/` **at the archive root** and **asserts the layout**
-(`manifest.json` + `__init__.py` present at root, no `purpleair/` wrapper). A HACS double-nesting
+The hook zips `custom_components/ptr727_purpleair/` **at the archive root** and **asserts the layout**
+(`manifest.json` + `__init__.py` present at root, no `ptr727_purpleair/` wrapper). A HACS double-nesting
 regression fails the build rather than shipping a broken install. The task uploads the zip only on a
 non-smoke run, and its `github-release` job runs only when `github` is true and `smoke` is false.
 
@@ -248,7 +248,7 @@ caller that holds Python directories and no such selector.
   `mypy --strict` against that minimum before the tests. All three slots gate equally.
 - **hassfest** (`home-assistant/actions/hassfest`) and **HACS validate** (`hacs/action`, integration
   category) in the `validate` hook, the publish-validation checks the HACS / HA ecosystems require.
-- the **no-publish build** of `purpleair.zip` (the hub's `build-release-task` with `smoke: true`) in CI's
+- the **no-publish build** of `ptr727_purpleair.zip` (the hub's `build-release-task` with `smoke: true`) in CI's
   `smoke-build` job, beside the validate task rather than after it. The publisher runs none, so `publish`
   builds the release zip once, for real.
 
@@ -298,7 +298,7 @@ for a breaking change (a red check) or to dispatch a release.
 The repo produces exactly one shipped artifact, the HACS zip. `publish` calls the hub's
 `build-release-task` with `github: true` and only `enable_release_asset` on. Its `github-release` job
 downloads the `release-asset-<branch>-*` artifacts and `softprops/action-gh-release` creates the tag and
-release with auto-generated notes. It attaches `purpleair.zip`, `README.md`, and `LICENSE`, with
+release with auto-generated notes. It attaches `ptr727_purpleair.zip`, `README.md`, and `LICENSE`, with
 `fail_on_unmatched_files: true`, so the zip must exist. `target_commitish` is set explicitly to the
 `get-version` job's `GitCommitId`, the dispatched commit, rather than the API's default of the repository
 default branch. The GitHub-release `prerelease` boolean is `branch != 'main'`. There is no NuGet push, no
@@ -343,7 +343,7 @@ flowchart TD
 
 **Publish (dispatch-only), `publish-release.yml` -> the hub's `build-release-task.yml`.** ONLY a
 `workflow_dispatch` reaches `publish`. The `plan` job restricts the dispatch ref to `main` or `develop`, and
-the validate task gates it. NBGV versions once, and the GitHub release is cut with `purpleair.zip` attached
+the validate task gates it. NBGV versions once, and the GitHub release is cut with `ptr727_purpleair.zip` attached
 (D2, D3, D4).
 
 ```mermaid
@@ -357,7 +357,7 @@ flowchart TD
     subgraph BRT ["hub build-release-task.yml (github: true)"]
         GV["get-version job<br/>NBGV @master, runs once<br/>SemVer2 + GitCommitId"] --> VR{"validate-release job<br/>main has no '-',<br/>develop has one?"}:::gate
         VR -- "yes" --> BD["build-release-asset job<br/>hook: stamp manifest, zip at root,<br/>assert HACS layout"]
-        BD --> REL[("GitHub release<br/>tag = SemVer2 at GitCommitId<br/>prerelease = branch != main<br/>purpleair.zip attached")]:::pub
+        BD --> REL[("GitHub release<br/>tag = SemVer2 at GitCommitId<br/>prerelease = branch != main<br/>ptr727_purpleair.zip attached")]:::pub
         REL --> CL(["delete release-asset-branch-*<br/>best-effort"]):::stop
     end
     classDef trig fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
@@ -489,7 +489,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
 - **D3.2 `main` = stable, others = prerelease.** Output: `main` -> `X.Y.Z` (`Prerelease=false`), any other
   branch -> `X.Y.Z-g<sha>` (`Prerelease=true`). `publicReleaseRefSpec` is `^refs/heads/main$`. The GitHub
   release `prerelease` boolean is `branch != 'main'`, which `validate-release` holds in agreement with the version.
-- **D3.3 Version floor + git height.** Output: `version.json` sets the major.minor floor (`1.0`), NBGV
+- **D3.3 Version floor + git height.** Output: `version.json` sets the major.minor floor, NBGV
   appends the git height (adjusted by `versionHeightOffset`, currently `-1`) as the patch, never bumped on a cadence. The NBGV version is stamped into
   `manifest.json` and drives the release tag; it is independent of the integration's `requirements` pins and
   the HA test-matrix versions. The maintainer moves the version by bumping the floor, per `GOVERNANCE.md`
@@ -511,7 +511,7 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   `get-version` job's `GitCommitId` (the dispatched commit), never the API's default of the repository
   default branch. *Prevents a develop release's tag landing on main's tip.*
 - **D4.4 Release contents and flag.** Output: every release is a tag on the built commit plus auto-generated
-  notes, with `purpleair.zip`, `README.md`, and `LICENSE` attached. `fail_on_unmatched_files: true` means the
+  notes, with `ptr727_purpleair.zip`, `README.md`, and `LICENSE` attached. `fail_on_unmatched_files: true` means the
   HACS asset must exist. This repo *does* attach a build asset, unlike a Docker-only sibling. The zip
   carries the integration's files at the archive root (HACS layout, asserted at build). The GitHub-release
   `prerelease` boolean is `branch != 'main'`.
@@ -674,12 +674,12 @@ fact behind each applicable guarantee with a `file:line` citation:
   yields `Check pull request workflow status job` only on a `pull_request` run.
 - **D2:** the publisher `plan` asserts the dispatch ref in `main`/`develop`, and the hub task's `validate-release`
   refuses a `SemVer2` whose `-` segment disagrees with the branch.
-- **D3:** `publicReleaseRefSpec` is `^refs/heads/main$`; `version.json` floor is `1.0`; `manifest.json` is
+- **D3:** `publicReleaseRefSpec` is `^refs/heads/main$`. `version.json` holds a `major.minor` floor. `manifest.json` is
   stamped with the threaded `SemVer2`.
 - **D4:** `publish-release` triggers are `workflow_dispatch` + `schedule` only (no `push`, no
   `PUBLISH_ON_MERGE`). `publish` is gated `github.event_name == 'workflow_dispatch'` and
   `needs.validate.result == 'success'`. The hub task's `target_commitish` is `GitCommitId`, and the
-  `prerelease` boolean is `branch != 'main'`. The release attaches `purpleair.zip` with
+  `prerelease` boolean is `branch != 'main'`. The release attaches `ptr727_purpleair.zip` with
   `fail_on_unmatched_files: true`, and the `build-release-asset` hook asserts the files-at-root HACS layout.
 - **D5:** the hub task's `release-asset-*` upload sets `retention-days: 1`. Its delete step is
   `continue-on-error: true`, deletes by name, and is independent of any required check.
@@ -708,7 +708,7 @@ run/skip + version + release + artifact-end-state, then compare to expected.
 | S1 | pull request touching `custom_components/**` | `validate` runs the full suite and `smoke-build` the no-publish zip build (layout asserted). **No release**, aggregator success, prerelease version, since a smoke build versions the pull request's merge ref whatever its base branch | D0.1, D1 |
 | S2 | pull request changing only docs | `validate` runs and lint checks markdown. The filter matches nothing, so `smoke-build` skips and the aggregator passes the skip. Nothing publishes | D1.1, D1.5 |
 | S3 | pull request changing only `.github/workflows/**` or `.github/actions/**` | the changed workflow or hook is exercised head-resolved (self-test). A `.github/actions/**` change also runs `smoke-build`. A workflow-only one, a `build-release-task` pin bump included, skips it until a `workflow_dispatch` on the branch builds it. Aggregator success | D1.1, D6.1 |
-| S4 | `workflow_dispatch` from `main` | `plan` passes, `validate` succeeds, `publish` publishes a **stable** `X.Y.Z`, `prerelease=false`, tag on the dispatched SHA, `purpleair.zip` attached, artifacts cleaned up | D2.1, D3.2, D4 |
+| S4 | `workflow_dispatch` from `main` | `plan` passes, `validate` succeeds, `publish` publishes a **stable** `X.Y.Z`, `prerelease=false`, tag on the dispatched SHA, `ptr727_purpleair.zip` attached, artifacts cleaned up | D2.1, D3.2, D4 |
 | S5 | `workflow_dispatch` from `develop` | publishes a **prerelease** `X.Y.Z-g<sha>`, `prerelease=true`, `develop` SHA tagged | D2.1, D3.2, D4.2 |
 | S6 | weekly `schedule` | `plan` succeeds, `validate` runs (retests main against the HA matrix) under a per-run concurrency group, `publish` **skipped** (dispatch-only) -> **no release**, and no pending dispatch replaced | D4.1, D4.5, D7.1 |
 | S7 | `workflow_dispatch` from a feature branch | `plan` fails with `::error::` -> `read-versions`, `validate`, and `publish` skip -> no publish | D2.1, D4.2 |
@@ -726,7 +726,7 @@ run/skip + version + release + artifact-end-state, then compare to expected.
 
 - Open a trivial-change PR touching the integration and confirm S1. The suite runs, the zip smoke-builds and
   asserts its layout, the zip is neither uploaded nor published, and the aggregator is green.
-- After a `main` dispatch confirm a stable release (`isPrerelease == false`, tag plus `purpleair.zip` at the
+- After a `main` dispatch confirm a stable release (`isPrerelease == false`, tag plus `ptr727_purpleair.zip` at the
   archive root) and after a `develop` dispatch a prerelease `X.Y.Z-g<sha>`. Confirm the weekly schedule run
   retests and creates no release. Absent publish rights, record indeterminate and rely on 5A/5B.
 
@@ -802,7 +802,7 @@ the audit asserts the names exist. The App installation is not checked.
 [editorconfig]: ./.editorconfig
 [ha-test-matrix]: ./.github/actions/ha-test-matrix/action.yml
 [install-test-deps]: ./.github/actions/install-test-deps/action.yml
-[integration-dir]: ./custom_components/purpleair/
+[integration-dir]: ./custom_components/ptr727_purpleair/
 [publish-release-yml]: ./.github/workflows/publish-release.yml
 [test-pull-request-yml]: ./.github/workflows/test-pull-request.yml
 [validate-hook]: ./.github/actions/validate/action.yml

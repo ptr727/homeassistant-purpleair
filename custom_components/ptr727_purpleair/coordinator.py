@@ -6,10 +6,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from aiopurpleair.api import API
-from aiopurpleair.errors import InvalidApiKeyError, PaymentRequiredError, PurpleAirError
-from aiopurpleair.models.organizations import GetOrganizationResponse
-from aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
+from ptr727_aiopurpleair.api import API
+from ptr727_aiopurpleair.errors import (
+    InvalidApiKeyError,
+    PaymentRequiredError,
+    PurpleAirError,
+)
+from ptr727_aiopurpleair.models.organizations import GetOrganizationResponse
+from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY
@@ -145,10 +149,9 @@ class PurpleAirDataUpdateCoordinator(DataUpdateCoordinator[GetSensorsResponse]):
        when the on-wire response omitted those fields. Reloading the
        config entry forces an immediate re-fetch.
 
-    For a default 6-entity single-sensor install this reduces per-day
-    field-fetches from ~4,608 (hard-coded 16-field list) to ~2,886 (10
-    per 5-min refresh + one daily 16-field catch-up) - roughly 37 % fewer
-    points consumed per day.
+    A default single-sensor install then fetches ~2,886 fields per day,
+    10 per 5-min refresh plus one daily 16-field catch-up. Fetching all
+    16 fields on every refresh would be ~4,608, so this saves about 37 %.
     """
 
     config_entry: PurpleAirConfigEntry

@@ -1,21 +1,28 @@
 {
-  "domain": "purpleair",
+  "domain": "ptr727_purpleair",
   "name": "PurpleAir (custom)",
+  "categories": [
+    "weather_alerts.air_quality_pollen",
+    "sensors.air_quality"
+  ],
   "codeowners": [
     "@ptr727"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "documentation": "https://github.com/ptr727/homeassistant-purpleair",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/ptr727/homeassistant-purpleair/issues",
   "loggers": [
-    "aiopurpleair",
-    "custom_components.purpleair"
+    "ptr727_aiopurpleair",
+    "custom_components.ptr727_purpleair"
   ],
   "quality_scale": "platinum",
   "requirements": [
-    "ptr727-aiopurpleair>=1.0.258"
+    "ptr727-aiopurpleair>=2.0.2"
   ],
   "version": "0.0.0"
 }

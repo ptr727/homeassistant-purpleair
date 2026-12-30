@@ -21,10 +21,8 @@ from .coordinator import (
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
-# This integration only supports config-entry setup; it does not accept any
-# YAML configuration. The helper below tells hassfest + HA's config_validation
-# machinery that presence of `purpleair:` in configuration.yaml is not allowed
-# (required for the CONFIG_SCHEMA hassfest check since we implement async_setup).
+# Setup is by config entry only, never YAML.
+# A CONFIG_SCHEMA is still required by hassfest, since async_setup exists.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]  # homeassistant config_validation.config_entry_only_config_schema returns a bare dict
 
 

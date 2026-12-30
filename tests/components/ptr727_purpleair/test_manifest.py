@@ -21,7 +21,7 @@ def test_test_pin_satisfies_manifest_minimum() -> None:
     integration release, while Dependabot bumps only requirements-test.txt.
     """
     manifest = json.loads(
-        (ROOT / "custom_components/purpleair/manifest.json").read_text()
+        (ROOT / "custom_components/ptr727_purpleair/manifest.json").read_text()
     )
     runtime = _requirement(manifest["requirements"])
     assert not runtime.url

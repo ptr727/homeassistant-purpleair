@@ -1,5 +1,5 @@
 -r requirements.txt
-ptr727-aiopurpleair==1.0.258
+ptr727-aiopurpleair==2.0.2
 pytest-cov>=7,<8
 pytest-homeassistant==2026.12.4
 mypy>=2.5.0

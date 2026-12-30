@@ -4,12 +4,12 @@ testpaths = ["tests"]
 norecursedirs = ["config"]
 # The hub validate task runs pytest with only --cov-report=xml, so the coverage selector lives here.
 # Home Assistant has to alias httpx before the respx plugin imports it, and plugin load order is arbitrary.
-addopts = ["-ra", "-p", "no:respx", "--cov=custom_components/purpleair", "--cov-branch"]
+addopts = ["-ra", "-p", "no:respx", "--cov=custom_components/ptr727_purpleair", "--cov-branch"]
 
 # The hub validate task type-checks with mypy wherever this section exists, and with no paths of its own.
 # Platinum quality-scale rule "strict-typing" requires a clean strict run.
 [tool.mypy]
-files = ["custom_components/purpleair"]
+files = ["custom_components/ptr727_purpleair"]
 strict = true
 follow_imports = "silent"
 platform = "linux"
