@@ -2,12 +2,12 @@
 
 A Home Assistant custom integration for PurpleAir air-quality sensors.
 
-It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it installs through HACS as a custom repository or by hand.
+It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it installs through the Home Assistant Marketplace or by hand.
 
 ## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
-- **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that HACS installs.
+- **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that the Marketplace installs.
 
 ### Build Status <!-- omit from toc -->
 
@@ -44,8 +44,8 @@ See [Release History][history] for complete release notes and older versions.
 
 - [Overview](#overview)
 - [Installation](#installation)
-  - [Via HACS (Recommended)](#via-hacs-recommended)
-  - [Manual](#manual)
+  - [Install From the Marketplace](#install-from-the-marketplace)
+  - [Install Manually](#install-manually)
 - [Configuration](#configuration)
   - [1. Get a PurpleAir API Key](#1-get-a-purpleair-api-key)
   - [2. Add the Integration in Home Assistant](#2-add-the-integration-in-home-assistant)
@@ -90,13 +90,16 @@ See [Release History][history] for complete release notes and older versions.
 
 > ⚠️ **Not the built-in PurpleAir integration.** This integration does not import settings from the built-in one. Add your API key and sensors again after installing it.
 
-### Via HACS (Recommended)
+### Install From the Marketplace
 
-1. In HACS, open **Integrations -> ⋮ -> Custom repositories**.
-1. Add `https://github.com/ptr727/homeassistant-purpleair` with category **Integration**.
-1. Install **PurpleAir** from the HACS list and restart Home Assistant.
+The Marketplace is part of Home Assistant 2026.11 and newer.
 
-### Manual
+[![Open this repository in your Home Assistant instance.][install-shield]][install-link]
+
+1. Select the button above to open this repository in your Home Assistant instance.
+1. Download the integration, then restart Home Assistant.
+
+### Install Manually
 
 Copy `custom_components/purpleair/` into your Home Assistant `<config>/custom_components/` directory and restart Home Assistant.
 
@@ -342,6 +345,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [buildstatus-shield]: https://img.shields.io/github/actions/workflow/status/ptr727/homeassistant-purpleair/publish-release.yml?event=schedule&logo=github&label=Build%20Status
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-purpleair?logo=codecov&label=Coverage
 [hacs-shield]: https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&label=HACS
+[install-shield]: https://my.home-assistant.io/badges/hacs_repository.svg
 [haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5?logo=homeassistant
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-purpleair?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/homeassistant-purpleair?label=License
@@ -354,6 +358,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [actions-link]: https://github.com/ptr727/homeassistant-purpleair/actions
 [commits-link]: https://github.com/ptr727/homeassistant-purpleair/commits/main
 [github-link]: https://github.com/ptr727/homeassistant-purpleair
+[install-link]: https://my.home-assistant.io/redirect/hacs_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration
 [issues-link]: https://github.com/ptr727/homeassistant-purpleair/issues
 [releases-link]: https://github.com/ptr727/homeassistant-purpleair/releases
 
