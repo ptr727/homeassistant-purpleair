@@ -185,7 +185,7 @@ Use each tool's official casing in prose: `ruff`, `mypy`, `pyright`, `pytest`, `
 | pyright | strict type gate | `pyrightconfig.json` (`typeCheckingMode: strict`, `pythonPlatform: Linux`) |
 | pytest | test runner and branch coverage | `[tool.pytest.ini_options]` in `pyproject.toml` |
 
-Two type checkers run, and **both are gates**. Both cover `custom_components/ptr727_purpleair/` and `tests/`, both run in `scripts/lint` and in CI, and both must be clean. The platinum quality-scale `strict-typing` rule requires the strict `mypy` run over the integration, and this repository runs it over `tests/` too. The scope and strictness of each live in its config file, so `scripts/lint` runs a bare `mypy` and a bare `pyright`.
+`mypy` and `pyright` are **both gates**. Both cover `custom_components/ptr727_purpleair/` and `tests/`, both run in `scripts/lint` and in CI, and both must be clean. The platinum quality-scale `strict-typing` rule requires the strict `mypy` run over the integration, and this repository runs it over `tests/` too. The scope and strictness of each live in its config file, so `scripts/lint` runs a bare `mypy` and a bare `pyright`.
 
 #### Local Development Loop
 
@@ -238,13 +238,13 @@ tests/
 
 #### Type Hints
 
-- **A Home Assistant typing wart takes a narrow ignore that names the upstream symbol.** It is a `# pyright: ignore[<rule>]  # <reason>` on the line, never a rule switched off for a file or the project. One example is `Entity.*`, declared as `cached_property`, while `CoordinatorEntity` re-declares them as plain `@property`.
+- **A Home Assistant typing wart follows the Skill's order for a library with partial types.** That order is in the code style reference, "Type hints". `coordinator_data()` and the test `helpers.py` below are this repository's typed wrappers. A per-line ignore comes last, and its reason names the upstream symbol. A rule is never switched off for a file or the project. One wart that takes the ignore is `Entity.*`, declared as `cached_property`, while `CoordinatorEntity` re-declares them as plain `@property`.
 - **`DataUpdateCoordinator.data` needs no ignore.** Read it through `coordinator_data()` in [`coordinator.py`][coordinator], which types the `None` before the first refresh.
 - **Write no local stubs.** This is stricter than the Skill, which allows one for a small untyped library.
 - **Tests reach untyped upstream code through [`helpers.py`][test-helpers].**
 - **`pyrightconfig.json` sets `reportUnnecessaryComparison` and `reportIncompatibleVariableOverride` to `"error"` by name.**
 - **The `follow_untyped_imports` override for `pytest_homeassistant` in `[tool.mypy]` is not a suppression.** It makes mypy read that package's own annotations, so tests are checked against them. The one suppressing entry the Skill allows stays mypy's `ignore_missing_imports` for a named untyped module.
-- **Declare module-level constants with `Final`, never a plain assignment.** Three forms exist:
+- **Declare module-level constants with `Final`, never a plain assignment.** The value decides the form:
   - Use `FOO: Final[<type>] = <value>` when the type is broader than the value. Examples are `API_KEY: Final[str] = "placeholder-key"` and `THRESHOLD: Final[timedelta] = timedelta(...)`. This is the form for production constants and most test fixtures.
   - Use bare `FOO: Final = "<value>"` **only** when the constant is a TypedDict key and pyright's structural match needs the literal type. An example is `context={CONF_SOURCE: CONF_SOURCE_USER}` against Home Assistant's `ConfigFlowContext`, where `Final[str]` widens to `str` and breaks the match. Document the bare form with a comment so a later cleanup does not "fix" it.
   - Never write `FOO: Final[Literal["x"]] = "x"`, which ruff PYI064 flags as redundant.
@@ -269,8 +269,8 @@ The integration's shipped version lives in `custom_components/ptr727_purpleair/m
 
 #### Linter Cleanliness
 
-- **The `pre-commit` hook runs the four `scripts/lint` checks plus the prose and line-ending gates on every commit.** Its configuration is [`.pre-commit-config.yaml`][pre-commit-config], and `scripts/setup` enables it in the base clone. `pytest` and the other lint checks still run by hand before a push, per [OPERATIONS.md "Local Verification"][operations-local-verification].
-- **CI is the authoritative gate.** It runs the same four checks as `scripts/lint`, plus `pytest`, as separate workflow steps rather than by invoking the script.
+- **The `pre-commit` hook runs the `scripts/lint` checks plus the prose and line-ending gates on every commit.** Its configuration is [`.pre-commit-config.yaml`][pre-commit-config], and `scripts/setup` enables it in the base clone. `pytest` and the other lint checks still run by hand before a push, per [OPERATIONS.md "Local Verification"][operations-local-verification].
+- **CI is the authoritative gate.** It runs `ruff format --check`, `ruff check`, `mypy --strict`, `pyright`, and `pytest` as separate workflow steps, not by invoking `scripts/lint`.
 
 ## Shell
 
