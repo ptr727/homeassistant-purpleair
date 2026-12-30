@@ -81,7 +81,7 @@ def test_setup_interrupted_stops_its_download_and_dies_by_the_signal(
     }
     process = subprocess.Popen(
         ["bash", str(checkout / "scripts" / "setup")],
-        cwd=tmp_path,
+        cwd=_outside(tmp_path),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -120,8 +120,29 @@ def _copy_script(tmp_path: Path, name: str) -> Path:
     return checkout
 
 
-# Every run of a script gets these, so a regression in it cannot reach the host's own tools.
-GUARDED = ["curl", "git", "hass", "npm", "pre-commit", "sudo", "uv"]
+# Every run of a script gets these, so a tool it calls by name is a stub, even where the script regresses.
+GUARDED = [
+    "curl",
+    "git",
+    "hass",
+    "mypy",
+    "npm",
+    "pre-commit",
+    "pyright",
+    "ruff",
+    "sudo",
+    "uv",
+]
+
+
+def _outside(tmp_path: Path) -> Path:
+    """Return the directory every script starts in.
+
+    It holds no .venv to source and no tree to rewrite, should a script lose its own cd.
+    """
+    directory = tmp_path / "outside"
+    directory.mkdir(exist_ok=True)
+    return directory
 
 
 def _stub_env(
@@ -157,6 +178,7 @@ def _run(
     """Run a script to completion."""
     return subprocess.run(
         ["bash", str(script), *args],
+        cwd=_outside(script.parents[2]),
         env=env,
         capture_output=True,
         text=True,
@@ -254,6 +276,7 @@ def test_interrupted_foreground_script_dies_by_the_signal(
     }
     process = subprocess.Popen(
         ["bash", str(checkout / "scripts" / name)],
+        cwd=_outside(tmp_path),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -294,6 +317,7 @@ def test_setup_kills_a_download_child_that_ignores_sigterm(tmp_path: Path) -> No
     }
     process = subprocess.Popen(
         ["bash", str(checkout / "scripts" / "setup")],
+        cwd=_outside(tmp_path),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
