@@ -72,7 +72,7 @@ from .const import (
     TEST_SENSOR_INDEX1,
     TEST_SENSOR_READ_KEY,
 )
-from .helpers import MockConfigEntry, async_configure
+from .helpers import MockConfigEntry, async_configure, start_subentry_reconfigure
 
 
 async def test_user_init(
@@ -1356,8 +1356,8 @@ async def test_reconfigure_subentry_add_read_key(
     """
     assert config_subentry.data[CONF_SENSOR_READ_KEY] is None
 
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1399,8 +1399,8 @@ async def test_reconfigure_subentry_after_failed_setup_reloads(
         await hass.async_block_till_done()
     assert not config_entry.update_listeners
 
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1436,8 +1436,8 @@ async def test_reconfigure_subentry_unchanged_reloads(
     api: Mock,
 ) -> None:
     """Resubmitting an unchanged subentry still reloads the parent once."""
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
 
@@ -1485,8 +1485,8 @@ async def test_reconfigure_subentry_clear_read_key(
     """
     assert config_subentry.data[CONF_SENSOR_READ_KEY] == TEST_SENSOR_READ_KEY
 
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1519,8 +1519,8 @@ async def test_reconfigure_subentry_invalid_read_key(
     api: Mock,
 ) -> None:
     """Test that an invalid Read Key surfaces as a per-field error."""
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1565,8 +1565,8 @@ async def test_reconfigure_subentry_api_errors(
     get_sensors_errors: dict[str, str],
 ) -> None:
     """Test that API-side validation errors surface on the reconfigure form."""
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
