@@ -321,10 +321,7 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors=self._errors,
             )
 
-        await self.async_set_unique_id(self._flow_data[CONF_API_KEY])
-        self._abort_if_unique_id_mismatch(reason=CONF_ALREADY_CONFIGURED)
-
-        return self._async_update_api_key_and_abort(
+        return await self._async_update_api_key_and_abort(
             reauth_entry, reason=CONF_REAUTH_SUCCESSFUL
         )
 
@@ -349,19 +346,19 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors=self._errors,
             )
 
+        return await self._async_update_api_key_and_abort(
+            reconfigure_entry, reason=CONF_RECONFIGURE_SUCCESSFUL
+        )
+
+    async def _async_update_api_key_and_abort(
+        self, entry: ConfigEntry, reason: str
+    ) -> ConfigFlowResult:
+        """Store the validated API key as data and unique ID, reload, and abort."""
         # Validation already rejected a key held by any other entry.
         # Setting the unique ID still aborts while a user flow adds the same key.
         # Otherwise that flow would replace this entry when it finishes.
         await self.async_set_unique_id(self._flow_data[CONF_API_KEY])
 
-        return self._async_update_api_key_and_abort(
-            reconfigure_entry, reason=CONF_RECONFIGURE_SUCCESSFUL
-        )
-
-    def _async_update_api_key_and_abort(
-        self, entry: ConfigEntry, reason: str
-    ) -> ConfigFlowResult:
-        """Store the validated API key as data and unique ID, reload, and abort."""
         # HA 2026.12 drops async_update_reload_and_abort() for entries with a listener.
         # The update listener reloads the entry on any change.
         # Reload here if nothing changed or a failed setup left no listener.
