@@ -86,7 +86,7 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        if not self._is_available():
+        if not self.available:
             if not self._unavailable_logged:
                 reason = self.unhealthy_reason()
                 # Sensor health never makes this kind of entity unavailable, so it is not the reason.
@@ -115,10 +115,6 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
     @property
     def available(self) -> bool:
         """Return if the entity has data available."""
-        return self._is_available()
-
-    def _is_available(self) -> bool:
-        """Return the one availability rule of the state and the log messages."""
         if not super().available:
             return False
         if self._available_when_unhealthy:
