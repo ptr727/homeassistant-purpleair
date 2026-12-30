@@ -23,15 +23,19 @@ set -Eeuo pipefail
 usage="Usage: scripts/setup [-h | --help]
 Set up the dev environment: the .venv, the dev tools, and the host tools the dev loop needs.
 Some installs reach outside the checkout, including sudo installs into /usr/local/bin.
-The header comment of scripts/setup lists what it installs."
+The header comment of scripts/setup lists what it installs.
+Exit status 64 means a refused argument, and nothing was changed."
+refuse() {
+    echo "Unrecognized arguments: $*" >&2
+    echo "$usage" >&2
+    exit 64
+}
 if (($# > 0)); then
     if (($# == 1)) && [[ "$1" == -h || "$1" == --help ]]; then
         echo "$usage"
         exit 0
     fi
-    echo "Unexpected arguments: $*" >&2
-    echo "$usage" >&2
-    exit 2
+    refuse "$@"
 fi
 
 cd "$(dirname "$0")/.."
@@ -42,18 +46,33 @@ cd "$(dirname "$0")/.."
 # A background uv would leave its build backend running when the traps' SIGTERM ends it.
 # The script itself creates no temporary path, so nothing else needs releasing here.
 # The foreground Python snippets below take SIGINT's default action, so Ctrl-C prints no traceback before the trap's line.
-pids=()
+# 64 is reserved for a refused argument, so a command that fails with it becomes 1.
+on_exit() {
+    local status=$?
+    if ((status == 64)); then
+        exit 1
+    fi
+}
+trap on_exit EXIT
 run_child() {
-    local status=0
     "$@" <&0 &
-    pids=("$!")
-    wait "${pids[0]}" || status=$?
-    pids=()
-    return "${status}"
+    wait "$!"
 }
 on_signal() {
+    trap '' INT TERM
+    local pids=() survivors=() polls=0
+    mapfile -t pids < <(jobs -pr)
     if ((${#pids[@]} > 0)); then
         kill -s TERM "${pids[@]}" 2>/dev/null || :
+        # A child that ignores SIGTERM is killed after 10 seconds, so the script cannot hang.
+        while ((polls < 100)) && kill -0 "${pids[@]}" 2>/dev/null; do
+            sleep 0.1 || :
+            polls=$((polls + 1))
+        done
+        mapfile -t survivors < <(jobs -pr)
+        if ((${#survivors[@]} > 0)); then
+            kill -s KILL "${survivors[@]}" 2>/dev/null || :
+        fi
         wait "${pids[@]}" || :
     fi
     echo "scripts/setup: interrupted by SIG$1" >&2
