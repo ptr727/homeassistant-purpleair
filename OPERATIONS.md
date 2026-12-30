@@ -74,7 +74,7 @@ Bumping the matrix `minimum` is intentional and rare. Do it in one pull request 
 
 - The `minimum` slot in [`.github/ha-test-versions.json`](./.github/ha-test-versions.json). `pytest-homeassistant` needs a release of the same number.
 - The `homeassistant` field in `hacs.json`.
-- The Home Assistant version badge in the README.
+- The Home Assistant version badge in the README, and the version in its "Requirements" section.
 - The version in "Tool Usage" below, and the reason it gives.
 - The version in the header comment of the [`ha-test-matrix`](./.github/actions/ha-test-matrix/action.yml) action, and the reason it gives.
 - Any code that needs the newer API.
@@ -92,7 +92,7 @@ An agent runs a live check against the Home Assistant REST API at `http://localh
 1. Start Home Assistant with `scripts/develop` in the background, from a task worktree whose `config/` has never been onboarded. Each check starts that way, so no token or entry is carried from one check to the next.
 2. Finish onboarding with `/api/onboarding/users`, then trade the returned code for an access token at `/auth/token`.
 3. Post `{"handler": "ptr727_purpleair"}` to `/api/config/config_entries/flow`, then answer the flow's `api_key` step with `PURPLEAIR_API_KEY`.
-4. Add each sensor as a subentry. Post `{"handler": ["<entry_id>", "sensor"]}` to `/api/config/config_entries/subentries/flow`, choose `add_sensor_index` at the menu, then answer with `sensor_index` and `sensor_read_key`.
+4. Add each sensor as a subentry. Post `{"handler": ["<entry_id>", "sensor"]}` to `/api/config/config_entries/subentries/flow`, choose `add_sensor_index` at the menu, then answer with `sensor_index` and `sensor_read_key`. Wait about 10 seconds before adding the next sensor, because one added sooner can stay unavailable for 5 minutes.
 5. Read the new entities from `/api/states`, and read the integration's debug log from the `scripts/develop` output, since `scripts/init-config` turns it on.
 6. Stop Home Assistant by posting to `/api/services/homeassistant/stop` with the token, and wait for the `hass` process to exit. Then delete that worktree's `config/`, since it now holds the API key and the throwaway user.
 
