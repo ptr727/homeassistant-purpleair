@@ -49,6 +49,9 @@ from homeassistant.helpers.selector import (
     SelectSelector,  # pyright: ignore[reportUnknownVariableType]  # homeassistant.helpers.selector.SelectSelector is registered as a bare Selector
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,  # pyright: ignore[reportUnknownVariableType]  # homeassistant.helpers.selector.TextSelector is registered as a bare Selector
+    TextSelectorConfig,
+    TextSelectorType,
 )
 from homeassistant.util.unit_conversion import DistanceConverter
 
@@ -92,6 +95,10 @@ CONF_NEARBY_SENSOR_LIST: Final[str] = "nearby_sensor_list"
 # Internal flow-data key for the organization name fetched during initial
 # setup so `_async_get_title` can pick it up without re-hitting the API.
 _FLOW_KEY_ORG_NAME: Final[str] = "organization_name"
+
+_PASSWORD_CONFIG: Final[TextSelectorConfig] = TextSelectorConfig(
+    type=TextSelectorType.PASSWORD
+)
 
 
 class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -252,7 +259,7 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(
                     CONF_API_KEY, default=self._flow_data.get(CONF_API_KEY)
-                ): cv.string,
+                ): TextSelector(_PASSWORD_CONFIG),
             }
         )
 
@@ -677,7 +684,7 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
                     if not self._flow_data.get(CONF_SENSOR_READ_KEY)
                     or len(str(self._flow_data[CONF_SENSOR_READ_KEY])) == 0
                     else self._flow_data[CONF_SENSOR_READ_KEY],
-                ): cv.string,
+                ): TextSelector(_PASSWORD_CONFIG),
             }
         )
 
@@ -732,7 +739,7 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
                     default=vol.UNDEFINED
                     if not current_read_key or len(str(current_read_key)) == 0
                     else current_read_key,
-                ): cv.string,
+                ): TextSelector(_PASSWORD_CONFIG),
             }
         )
 

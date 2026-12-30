@@ -211,6 +211,50 @@ async def test_reconfigure(
     assert result.get(CONF_TYPE) is FlowResultType.CREATE_ENTRY
 
 
+async def test_keys_are_masked(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+) -> None:
+    """Every form that asks for a key uses a password field."""
+    flow = hass.config_entries.flow
+    subentries = hass.config_entries.subentries
+    add_sensor = await subentries.async_init(
+        (config_entry.entry_id, CONF_SENSOR), context={CONF_SOURCE: CONF_SOURCE_USER}
+    )
+    forms = {
+        "user": await flow.async_init(DOMAIN, context={CONF_SOURCE: CONF_SOURCE_USER}),
+        "reauth": await config_entry.start_reauth_flow(hass),
+        "reconfigure": await config_entry.start_reconfigure_flow(hass),
+        "add sensor": await async_configure(
+            subentries,
+            add_sensor[CONF_FLOW_ID],
+            user_input={CONF_NEXT_STEP_ID: CONF_ADD_SENSOR_INDEX},
+        ),
+        "reconfigure sensor": await config_entry.start_subentry_reconfigure_flow(
+            hass, config_subentry.subentry_id
+        ),
+    }
+
+    key_fields: dict[str, list[tuple[str, str]]] = {}
+    for name, form in forms.items():
+        data_schema = form.get("data_schema")
+        assert data_schema is not None
+        key_fields[name] = [
+            (str(field), selector.config["type"])
+            for field, selector in data_schema.schema.items()
+            if field in (CONF_API_KEY, CONF_SENSOR_READ_KEY)
+        ]
+    assert key_fields == {
+        "user": [(CONF_API_KEY, "password")],
+        "reauth": [(CONF_API_KEY, "password")],
+        "reconfigure": [(CONF_API_KEY, "password")],
+        "add sensor": [(CONF_SENSOR_READ_KEY, "password")],
+        "reconfigure sensor": [(CONF_SENSOR_READ_KEY, "password")],
+    }
+
+
 async def test_reconfigure_same_key(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
