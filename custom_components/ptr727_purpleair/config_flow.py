@@ -792,7 +792,7 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
         # changes, and async_update_reload_and_abort() refuses to reload an
         # entry with a listener. Reload explicitly when the listener will
         # not, so the entry reloads exactly once either way: nothing changed,
-        # or the entry's setup failed before it registered the listener.
+        # or a failed setup left no listener.
         changed = self.hass.config_entries.async_update_subentry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
             entry, subentry, data=data
         )
