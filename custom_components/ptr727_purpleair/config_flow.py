@@ -673,19 +673,17 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
     @property
     def sensor_index_schema(self) -> vol.Schema:
         """Add sensor index schema."""
-        return vol.Schema(
-            {
-                vol.Required(
-                    CONF_SENSOR_INDEX, default=self._flow_data.get(CONF_SENSOR_INDEX)
-                ): cv.positive_int,
-                vol.Optional(
-                    CONF_SENSOR_READ_KEY,
-                    default=vol.UNDEFINED
-                    if not self._flow_data.get(CONF_SENSOR_READ_KEY)
-                    or len(str(self._flow_data[CONF_SENSOR_READ_KEY])) == 0
-                    else self._flow_data[CONF_SENSOR_READ_KEY],
-                ): TextSelector(_PASSWORD_CONFIG),
-            }
+        return self.add_suggested_values_to_schema(
+            vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SENSOR_INDEX,
+                        default=self._flow_data.get(CONF_SENSOR_INDEX),
+                    ): cv.positive_int,
+                    vol.Optional(CONF_SENSOR_READ_KEY): TextSelector(_PASSWORD_CONFIG),
+                }
+            ),
+            {CONF_SENSOR_READ_KEY: self._flow_data.get(CONF_SENSOR_READ_KEY)},
         )
 
     # Keep in sync with async_step_select_sensor()
@@ -730,17 +728,15 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
         Index stays fixed because changing it would break the subentry's
         unique_id (str(sensor_index)) and detach existing entity history.
         Users wanting a different sensor must delete and re-add.
+
+        The current key is a suggested value rather than a default, because
+        the frontend leaves out a blank field and a default would restore it.
         """
-        current_read_key = self._flow_data.get(CONF_SENSOR_READ_KEY)
-        return vol.Schema(
-            {
-                vol.Optional(
-                    CONF_SENSOR_READ_KEY,
-                    default=vol.UNDEFINED
-                    if not current_read_key or len(str(current_read_key)) == 0
-                    else current_read_key,
-                ): TextSelector(_PASSWORD_CONFIG),
-            }
+        return self.add_suggested_values_to_schema(
+            vol.Schema(
+                {vol.Optional(CONF_SENSOR_READ_KEY): TextSelector(_PASSWORD_CONFIG)}
+            ),
+            {CONF_SENSOR_READ_KEY: self._flow_data.get(CONF_SENSOR_READ_KEY)},
         )
 
     async def async_step_reconfigure(
