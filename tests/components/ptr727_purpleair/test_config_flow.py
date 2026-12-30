@@ -1551,6 +1551,7 @@ async def test_reconfigure_subentry_invalid_read_key(
         (AsyncMock(side_effect=PurpleAirError), {CONF_BASE: CONF_UNKNOWN}),
         (AsyncMock(side_effect=InvalidRequestError), {CONF_BASE: CONF_UNKNOWN}),
         (AsyncMock(side_effect=InvalidApiKeyError), {CONF_BASE: CONF_INVALID_API_KEY}),
+        (AsyncMock(return_value=None), {CONF_BASE: CONF_NO_SENSOR_FOUND}),
     ],
 )
 async def test_reconfigure_subentry_api_errors(

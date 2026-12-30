@@ -769,10 +769,14 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
         if not await self._async_validate_sensor(
             exclude_subentry_id=subentry.subentry_id
         ):
+            # The frontend hides an error on a field the form lacks, and this form has no index field.
             return self.async_show_form(
                 step_id=CONF_RECONFIGURE,
                 data_schema=self.reconfigure_schema,
-                errors=self._errors,
+                errors={
+                    CONF_BASE if field == CONF_SENSOR_INDEX else field: error
+                    for field, error in self._errors.items()
+                },
                 description_placeholders={
                     CONF_SENSOR_INDEX: str(self._flow_data[CONF_SENSOR_INDEX]),
                 },
