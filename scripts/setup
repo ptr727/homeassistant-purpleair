@@ -102,7 +102,12 @@ def run(command: list[str], payload: bytes | None = None) -> tuple[int, bytes]:
         output, _ = child.communicate(payload)
     finally:
         child.terminate()
-        child.wait()
+        # Shorter than the 10 seconds the traps give this snippet, so the child is killed before the snippet is.
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            child.wait(timeout=5)
+        if child.returncode is None:
+            child.kill()
+            child.wait()
     return child.returncode, output
 
 

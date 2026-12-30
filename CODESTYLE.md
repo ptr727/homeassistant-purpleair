@@ -301,11 +301,11 @@ The check is clean when `Invoke-ScriptAnalyzer -Path ([WildcardPattern]::Escape(
 
 [const]: ./custom_components/ptr727_purpleair/const.py
 [coordinator]: ./custom_components/ptr727_purpleair/coordinator.py
-[governance-verification-discipline]: ./GOVERNANCE.md#verification-discipline
 [governance]: ./GOVERNANCE.md
+[governance-verification-discipline]: ./GOVERNANCE.md#verification-discipline
+[operations]: ./OPERATIONS.md
 [operations-local-verification]: ./OPERATIONS.md#local-verification
 [operations-supported-platforms]: ./OPERATIONS.md#supported-platforms
-[operations]: ./OPERATIONS.md
 [pre-commit-config]: ./.pre-commit-config.yaml
 [python-code-style]: ./.github/skills/python-codestyle/references/code-style.md
 [python-skill]: ./.github/skills/python-codestyle/SKILL.md

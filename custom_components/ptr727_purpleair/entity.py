@@ -138,21 +138,20 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
                     reason,
                 )
                 self._unavailable_logged = True
-        else:
-            if self._unavailable_logged:
-                if self.is_sensor_healthy():
-                    LOGGER.info("Sensor %s is back online", self._sensor_index)
-                else:
-                    LOGGER.info(
-                        "Sensor %s is in the response but unhealthy: %s",
-                        self._sensor_index,
-                        self.unhealthy_reason(),
-                    )
-                self._unavailable_logged = False
-            previous = self._attr_device_info
-            self.refresh_device_info()
-            if self._attr_device_info != previous:
-                self._update_registry_device()
+        elif self._unavailable_logged:
+            if self.is_sensor_healthy():
+                LOGGER.info("Sensor %s is back online", self._sensor_index)
+            else:
+                LOGGER.info(
+                    "Sensor %s is in the response but unhealthy: %s",
+                    self._sensor_index,
+                    self.unhealthy_reason(),
+                )
+            self._unavailable_logged = False
+        previous = self._attr_device_info
+        self.refresh_device_info()
+        if self._attr_device_info != previous:
+            self._update_registry_device()
         super()._handle_coordinator_update()
 
     @property
