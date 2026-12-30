@@ -213,6 +213,8 @@ class PurpleAirSensorEntityDescription(SensorEntityDescription):
 
     value_fn: Callable[[SensorModel], float | str | datetime | None]
     api_fields: tuple[str, ...] = field(default_factory=tuple)
+    available_when_unhealthy: bool = False
+    """Stay available while PurpleAir returns the sensor, however unhealthy it is."""
     hardware_gate: Callable[[str | None], bool] | None = None
     """Skip entity creation when the predicate returns False against `sensor.hardware`.
 
@@ -476,16 +478,13 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         api_fields=("pm2.5_1week",),
     ),
     PurpleAirSensorEntityDescription(
-        # Confidence, channel_state, and last_seen are enabled by default
-        # because they directly explain why the integration's availability
-        # gate marks a sensor unavailable. Their values come from the
-        # `AVAILABILITY_FIELDS` that the coordinator already requests on
-        # every refresh, so showing these entities adds zero API-point cost.
-        # channel_flags is left disabled because it's a more advanced
-        # diagnostic (A/B downgraded states) less useful for a default user.
+        # Confidence, channel_state, and last_seen are enabled by default because they explain why a sensor's other entities are unavailable.
+        # Their values come from the `AVAILABILITY_FIELDS` that the coordinator already requests on every refresh, so they cost no API points.
+        # The channel_flags entity is left disabled because A/B downgraded states are of less use to a default user.
         key="confidence",
         translation_key="confidence",
         entity_category=EntityCategory.DIAGNOSTIC,
+        available_when_unhealthy=True,
         entity_registry_enabled_default=True,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -495,6 +494,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         key="channel_state",
         translation_key="channel_state",
         entity_category=EntityCategory.DIAGNOSTIC,
+        available_when_unhealthy=True,
         entity_registry_enabled_default=True,
         device_class=SensorDeviceClass.ENUM,
         options=CHANNEL_STATE_OPTIONS,
@@ -504,6 +504,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         key="channel_flags",
         translation_key="channel_flags",
         entity_category=EntityCategory.DIAGNOSTIC,
+        available_when_unhealthy=True,
         entity_registry_enabled_default=False,
         device_class=SensorDeviceClass.ENUM,
         options=CHANNEL_FLAGS_OPTIONS,
@@ -513,6 +514,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[PurpleAirSensorEntityDescription, ...]] = (
         key="last_seen",
         translation_key="last_seen",
         entity_category=EntityCategory.DIAGNOSTIC,
+        available_when_unhealthy=True,
         entity_registry_enabled_default=True,
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda sensor: sensor.last_seen_utc,
@@ -628,6 +630,7 @@ class PurpleAirSensorEntity(PurpleAirEntity, SensorEntity):  # pyright: ignore[r
 
         self._attr_unique_id = f"{sensor_index}-{description.key}"
         self.entity_description = description  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant SensorEntity.entity_description is invariant
+        self._available_when_unhealthy = description.available_when_unhealthy
 
     @property
     def native_value(  # pyright: ignore[reportIncompatibleVariableOverride]  # homeassistant SensorEntity.native_value is a cached_property

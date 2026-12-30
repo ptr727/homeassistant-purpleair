@@ -1,6 +1,6 @@
 """PurpleAir sensor tests."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from math import nan
 from types import MappingProxyType
@@ -34,7 +34,11 @@ from custom_components.ptr727_purpleair.sensor import (
     pm25_aqi,
     pm25_epa_correction,
 )
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigSubentry
+from homeassistant.config_entries import (
+    RELOAD_AFTER_UPDATE_DELAY,
+    SOURCE_REAUTH,
+    ConfigSubentry,
+)
 from homeassistant.const import (
     ATTR_LATITUDE,
     ATTR_LONGITUDE,
@@ -640,6 +644,165 @@ async def test_availability_guards(
     )
 
 
+HEALTH_KEYS = ("confidence", "channel_state", "channel_flags", "last_seen")
+
+
+async def _enable_channel_flags(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Turn on the one health entity that is off by default."""
+    entity_registry.async_update_entity(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
+        "sensor.test_sensor_channel_flags", disabled_by=None
+    )
+    # Home Assistant reloads the entry itself after a delay, so wait for that reload.
+    freezer.tick(RELOAD_AFTER_UPDATE_DELAY + 1)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def _refresh(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Run one coordinator refresh."""
+    freezer.tick(UPDATE_INTERVAL + timedelta(seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+def _state(hass: HomeAssistant, key: str) -> str:
+    """Return the state of one entity of the first test sensor."""
+    state = hass.states.get(f"sensor.test_sensor_{key}")
+    assert state is not None
+    return state.state
+
+
+def _response_with(response: GetSensorsResponse, **update: Any) -> GetSensorsResponse:
+    """Return the response with the first test sensor changed."""
+    sensor = response.data[TEST_SENSOR_INDEX1].model_copy(update=update)
+    return response.model_copy(
+        update={"data": {**response.data, TEST_SENSOR_INDEX1: sensor}}
+    )
+
+
+@pytest.mark.parametrize(
+    ("update", "key", "expected", "reason"),
+    [
+        (
+            {"channel_state": ChannelState.PM_A_PM_B, "confidence": 30},
+            "confidence",
+            "30",
+            "confidence 30 below",
+        ),
+        (
+            {"channel_state": ChannelState.NO_PM},
+            "channel_state",
+            "no_pm",
+            "no PM channel",
+        ),
+        (
+            {"last_seen_utc": datetime(2020, 1, 1, tzinfo=UTC)},
+            "last_seen",
+            "2020-01-01T00:00:00+00:00",
+            "older than",
+        ),
+    ],
+)
+async def test_health_entities_stay_available_for_unhealthy_sensor(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    entity_registry: er.EntityRegistry,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    update: dict[str, Any],
+    key: str,
+    expected: str,
+    reason: str,
+) -> None:
+    """An unhealthy sensor keeps its health entities and logs only the others."""
+    await _enable_channel_flags(hass, entity_registry, freezer)
+    api.sensors.async_get_sensors = AsyncMock(
+        return_value=_response_with(
+            get_sensors_response,
+            **{
+                "channel_flags": ChannelFlag.A_DOWNGRADED,
+                "data_timestamp_utc": None,
+                **update,
+            },
+        )
+    )
+    caplog.set_level(logging.INFO, logger="custom_components.ptr727_purpleair")
+    caplog.clear()
+    await _refresh(hass, freezer)
+
+    assert _state(hass, "temperature") == STATE_UNAVAILABLE
+    assert _state(hass, key) == expected
+    assert _state(hass, "channel_flags") == "a_downgraded"
+    for health_key in HEALTH_KEYS:
+        assert _state(hass, health_key) != STATE_UNAVAILABLE
+    logged = [r.message for r in caplog.records if "is unavailable" in r.message]
+    assert logged
+    assert all(reason in message for message in logged)
+    ordinary = sum(
+        state.state == STATE_UNAVAILABLE
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.startswith("sensor.test_sensor_")
+    )
+    assert len(logged) == ordinary
+
+
+@pytest.mark.parametrize("failure", ["request", "missing"])
+async def test_health_entities_unavailable_without_sensor_data(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    entity_registry: er.EntityRegistry,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+) -> None:
+    """A failed request or a missing sensor takes down both kinds of entity."""
+    await _enable_channel_flags(hass, entity_registry, freezer)
+    unhealthy = _response_with(get_sensors_response, channel_state=ChannelState.NO_PM)
+    api.sensors.async_get_sensors = AsyncMock(return_value=unhealthy)
+    await _refresh(hass, freezer)
+
+    if failure == "request":
+        api.sensors.async_get_sensors = AsyncMock(side_effect=PurpleAirError("down"))
+        reason = "unknown"
+    else:
+        api.sensors.async_get_sensors = AsyncMock(
+            return_value=get_sensors_response.model_copy(update={"data": {}})
+        )
+        reason = "not present in API response"
+    caplog.set_level(logging.INFO, logger="custom_components.ptr727_purpleair")
+    caplog.clear()
+    await _refresh(hass, freezer)
+
+    for key in (*HEALTH_KEYS, "temperature"):
+        assert _state(hass, key) == STATE_UNAVAILABLE
+    # The ordinary entities were already unavailable, so only the health entities log.
+    logged = [r.message for r in caplog.records if "is unavailable" in r.message]
+    assert len(logged) == len(HEALTH_KEYS)
+    assert all(message.endswith(reason) for message in logged)
+
+    api.sensors.async_get_sensors = AsyncMock(return_value=unhealthy)
+    caplog.clear()
+    await _refresh(hass, freezer)
+
+    for key in HEALTH_KEYS:
+        assert _state(hass, key) != STATE_UNAVAILABLE
+    assert _state(hass, "temperature") == STATE_UNAVAILABLE
+    assert not any("is back online" in r.message for r in caplog.records)
+    assert sum("but unhealthy" in r.message for r in caplog.records) == len(HEALTH_KEYS)
+
+
 @pytest.mark.parametrize(
     "single_channel_state",
     [ChannelState.PM_A, ChannelState.PM_B],
@@ -713,8 +876,6 @@ async def test_last_seen_renders_as_tz_aware_timestamp(
     as an int so the upstream `validate_timestamp` validator runs - without
     that, the test would bypass the bug entirely.
     """
-    from datetime import UTC  # noqa: PLC0415
-
     from ptr727_aiopurpleair.models.sensors import SensorModel  # noqa: PLC0415
 
     original = get_sensors_response.data[TEST_SENSOR_INDEX1]

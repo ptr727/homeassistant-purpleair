@@ -46,6 +46,8 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
     """Define a base PurpleAir entity."""
 
     _attr_has_entity_name = True
+    # An entity that reports the sensor's health has to outlive an unhealthy sensor.
+    _available_when_unhealthy: bool = False
 
     def __init__(
         self,
@@ -83,26 +85,29 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator.
-
-        The availability predicate here must match the ``available`` property
-        exactly - otherwise we can end up logging a "back online" transition
-        without having previously logged the "unavailable" side (or vice
-        versa) when a coordinator-level failure coincides with healthy
-        stale-cached sensor data.
-        """
-        currently_available = super().available and self.is_sensor_healthy()
-        if not currently_available:
+        """Handle updated data from the coordinator."""
+        if not self._is_available():
             if not self._unavailable_logged:
+                reason = self.unhealthy_reason()
+                # Sensor health never makes this kind of entity unavailable, so it is not the reason.
+                if self._available_when_unhealthy and self.maybe_sensor_data():
+                    reason = "unknown"
                 LOGGER.info(
                     "Sensor %s is unavailable: %s",
                     self._sensor_index,
-                    self.unhealthy_reason(),
+                    reason,
                 )
                 self._unavailable_logged = True
         else:
             if self._unavailable_logged:
-                LOGGER.info("Sensor %s is back online", self._sensor_index)
+                if self.is_sensor_healthy():
+                    LOGGER.info("Sensor %s is back online", self._sensor_index)
+                else:
+                    LOGGER.info(
+                        "Sensor %s is in the response but unhealthy: %s",
+                        self._sensor_index,
+                        self.unhealthy_reason(),
+                    )
                 self._unavailable_logged = False
             self.refresh_device_info()
         super()._handle_coordinator_update()
@@ -110,7 +115,15 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
     @property
     def available(self) -> bool:
         """Return if the entity has data available."""
-        return super().available and self.is_sensor_healthy()
+        return self._is_available()
+
+    def _is_available(self) -> bool:
+        """Return the one availability rule of the state and the log messages."""
+        if not super().available:
+            return False
+        if self._available_when_unhealthy:
+            return self.maybe_sensor_data() is not None
+        return self.is_sensor_healthy()
 
     # HA's `Entity.extra_state_attributes` is a `@cached_property`; overriding
     # with a regular `@property` is the standard pattern when the value depends
@@ -142,7 +155,7 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
         return data.data.get(self._sensor_index)
 
     def is_sensor_healthy(self) -> bool:
-        """Check every availability rule: returns False if any fails."""
+        """Check every sensor health rule: returns False if any fails."""
         data = coordinator_data(self.coordinator)
         if data is None:
             return False
