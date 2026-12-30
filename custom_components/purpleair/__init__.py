@@ -136,7 +136,7 @@ def _async_reconcile_entity_defaults(hass: HomeAssistant) -> None:
                 )
                 continue
             if description.entity_registry_enabled_default:
-                registry.async_update_entity(entity_entry.entity_id, disabled_by=None)
+                registry.async_update_entity(entity_entry.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
                 reenabled_count += 1
                 reenabled_by_entry[entry.entry_id] = (
                     reenabled_by_entry.get(entry.entry_id, 0) + 1

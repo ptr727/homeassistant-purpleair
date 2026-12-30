@@ -222,7 +222,7 @@ def config_subentry_fixture(
 def get_sensors_response_fixture() -> GetSensorsResponse:
     """Define a fixture to mock an aiopurpleair GetSensorsResponse object."""
     return GetSensorsResponse.model_validate_json(
-        load_fixture("get_sensors_response.json")
+        load_fixture("get_sensors_response.json", DOMAIN)
     )
 
 

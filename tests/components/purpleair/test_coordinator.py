@@ -178,7 +178,7 @@ async def test_coordinator_adds_hardware_gated_field_after_entity_enabled(
         "sensor.test_sensor_volatile_organic_compounds_iaq"
     )
     assert voc_entity is not None
-    entity_registry.async_update_entity(voc_entity.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(voc_entity.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.async_block_till_done()
 
     fields = api.sensors.async_get_sensors.await_args.args[0]
@@ -310,7 +310,7 @@ async def test_coordinator_refreshes_when_entity_enabled(
         if e.config_entry_id == config_entry.entry_id
         and e.unique_id.endswith("-pm2.5_24hour")
     )
-    entity_registry.async_update_entity(disabled_entity.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(disabled_entity.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.async_block_till_done()
 
     # The registry listener should have triggered a refresh with the new field.
@@ -357,7 +357,7 @@ async def test_aqi_enables_its_field(
         if e.config_entry_id == config_entry.entry_id
         and e.unique_id.endswith("-pm2.5_aqi")
     )
-    entity_registry.async_update_entity(aqi_entity.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(aqi_entity.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.async_block_till_done()
 
     fields = api.sensors.async_get_sensors.await_args.args[0]
@@ -388,7 +388,7 @@ async def test_epa_sensor_pulls_both_fields_when_baselines_disabled(
             if e.config_entry_id == config_entry.entry_id
             and e.unique_id.endswith(unique_id_tail)
         )
-        entity_registry.async_update_entity(
+        entity_registry.async_update_entity(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
             entity.entity_id,
             disabled_by=er.RegistryEntryDisabler.USER,
         )
@@ -400,7 +400,7 @@ async def test_epa_sensor_pulls_both_fields_when_baselines_disabled(
         if e.config_entry_id == config_entry.entry_id
         and e.unique_id.endswith("-pm2.5_epa_mass_concentration")
     )
-    entity_registry.async_update_entity(epa_entity.entity_id, disabled_by=None)
+    entity_registry.async_update_entity(epa_entity.entity_id, disabled_by=None)  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
     await hass.async_block_till_done()
 
     # Force a refresh so we get a deterministic final call (the registry
@@ -600,7 +600,7 @@ async def test_field_selection_skips_unknown_per_sensor_keys(
     """
     # Insert a stale per-sensor entity for the configured sensor with a
     # made-up description key.
-    entity_registry.async_get_or_create(
+    entity_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         DOMAIN,
         f"{TEST_SENSOR_INDEX1}-totally_made_up_key",
@@ -637,7 +637,7 @@ async def test_registry_event_for_foreign_entity_does_not_refresh(
     # Register an entity that looks like it belongs to a different config entry.
     other_entry = MockConfigEntry(domain="other_integration", data={})
     other_entry.add_to_hass(hass)
-    foreign_entity_id = entity_registry.async_get_or_create(
+    foreign_entity_id = entity_registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         "sensor",
         "other_integration",
         "foreign-unique-id",
@@ -647,7 +647,7 @@ async def test_registry_event_for_foreign_entity_does_not_refresh(
     api.sensors.async_get_sensors.reset_mock()
 
     # Toggle the foreign entity's disabled_by - this fires the registry event.
-    entity_registry.async_update_entity(
+    entity_registry.async_update_entity(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         foreign_entity_id, disabled_by=er.RegistryEntryDisabler.USER
     )
     await hass.async_block_till_done()

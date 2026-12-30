@@ -2,11 +2,8 @@ name: Check Home Assistant version action
 
 on:
   schedule:
-    # Daily at 06:00 UTC. HA stable releases land mid-cycle (typically the
-    # first Wednesday of the month) and betas trickle in throughout the
-    # cycle; daily cadence keeps the test matrix within ~24h of upstream
-    # pytest-homeassistant-custom-component on PyPI. workflow_dispatch is
-    # available for urgent bumps.
+    # Daily at 06:00 UTC, since stable and beta releases land throughout the month.
+    # Run it by hand for an urgent bump.
     - cron: "0 6 * * *"
   workflow_dispatch:
 
@@ -19,7 +16,7 @@ permissions:
 
 jobs:
   check:
-    name: Check pytest-homeassistant-custom-component for newer HA pin job
+    name: Check pytest-homeassistant for newer HA version job
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -55,26 +52,10 @@ jobs:
         # today but isn't a contract.
         run: python3 -m pip install --quiet packaging
 
-      - name: Resolve latest stable + beta pytest-hacc/HA pairs step
+      - name: Resolve latest stable + beta HA versions step
         id: resolve
-        # Walk pytest-homeassistant-custom-component versions in PEP-440
-        # descending order (highest version first, sorted via
-        # `packaging.version.Version` - not upload time) on PyPI, fetching
-        # each release's `homeassistant==` pin until we find both:
-        #   - the highest pytest-hacc whose pin is a stable HA release
-        #     (`latest-stable` slot, replaces the old single `latest`),
-        #   - and, if newer than that stable, the highest pytest-hacc whose
-        #     pin is a pre-release HA (`latest-beta` slot).
-        # All three matrix slots gate equally; the beta slot is omitted
-        # entirely when no upcoming-HA beta exists. The walk hard-caps at
-        # the 10 highest pytest-hacc versions to bound runner time:
-        # 1 index fetch + 10 per-version fetches × 15s timeout = ~165s
-        # worst case. In practice it terminates within 1-2 fetches when
-        # the latest pytest-hacc pins a stable,
-        # and within ~4-7 during an active HA beta cycle. Hitting the cap
-        # without finding a stable is unprecedented in upstream history;
-        # the resolver fails loudly so a maintainer can investigate before
-        # relaxing the cap.
+        # Each pytest-homeassistant release carries the number of the Home Assistant version it tests.
+        # So PyPI's release list names both, and yanked releases are skipped.
         run: |
           set -Eeuo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -82,59 +63,17 @@ jobs:
           import urllib.request
           from packaging.version import Version
 
-          PKG = "pytest-homeassistant-custom-component"
-          BASE = f"https://pypi.org/pypi/{PKG}"
+          with urllib.request.urlopen("https://pypi.org/pypi/pytest-homeassistant/json", timeout=15) as r:
+              releases = json.load(r)["releases"]
 
-          def fetch(url):
-              # 15s per request keeps the bot predictable when PyPI stalls;
-              # without a timeout urllib waits indefinitely and the daily
-              # cron can pile up runners. Combined with WALK_LIMIT below
-              # this bounds total resolver time to ~165s worst case (1 index fetch + 10 per-version fetches × 15s).
-              with urllib.request.urlopen(url, timeout=15) as r:
-                  return json.loads(r.read())
+          versions = sorted(
+              Version(v) for v, files in releases.items() if any(not f["yanked"] for f in files)
+          )
+          stable = max(v for v in versions if not v.is_prerelease)
+          newest = versions[-1]
 
-          def ha_pin(release):
-              for req in release["info"].get("requires_dist") or []:
-                  if req.startswith("homeassistant=="):
-                      return req[len("homeassistant=="):].split(";")[0].strip()
-              return None
-
-          WALK_LIMIT = 10
-
-          idx = fetch(f"{BASE}/json")
-          versions = sorted(idx["releases"].keys(), key=Version, reverse=True)
-
-          stable = None          # (hacc, ha) - highest pytest-hacc with stable HA pin
-          beta_candidate = None  # (hacc, ha) - highest pytest-hacc with prerelease HA pin
-
-          for v in versions[:WALK_LIMIT]:
-              ha = ha_pin(fetch(f"{BASE}/{v}/json"))
-              if not ha:
-                  continue
-              if Version(ha).is_prerelease:
-                  if beta_candidate is None:
-                      beta_candidate = (v, ha)
-              else:
-                  stable = (v, ha)
-                  break
-
-          if stable is None:
-              raise SystemExit(
-                  f"No stable {PKG} release found within the {WALK_LIMIT} most "
-                  f"recent versions on PyPI; this is unprecedented in upstream "
-                  f"history - investigate before relaxing the cap."
-              )
-
-          beta = beta_candidate
-          if beta and Version(beta[1]) <= Version(stable[1]):
-              # Beta pin is older than (or equal to) the latest stable -
-              # nothing useful to early-warn against.
-              beta = None
-
-          print(f"stable_hacc={stable[0]}")
-          print(f"stable_ha={stable[1]}")
-          print(f"beta_hacc={beta[0] if beta else ''}")
-          print(f"beta_ha={beta[1] if beta else ''}")
+          print(f"stable={stable}")
+          print(f"beta={newest if newest > stable else ''}")
           PY
 
       # ---- Apply changes + open one PR per cron tick ---------------------
@@ -154,10 +93,8 @@ jobs:
       - name: Apply matrix changes and build PR metadata step
         id: apply
         env:
-          STABLE_HACC: ${{ steps.resolve.outputs.stable_hacc }}
-          STABLE_HA: ${{ steps.resolve.outputs.stable_ha }}
-          BETA_HACC: ${{ steps.resolve.outputs.beta_hacc }}
-          BETA_HA: ${{ steps.resolve.outputs.beta_ha }}
+          STABLE: ${{ steps.resolve.outputs.stable }}
+          BETA: ${{ steps.resolve.outputs.beta }}
         run: |
           set -Eeuo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -169,18 +106,10 @@ jobs:
           with open(path) as f:
               data = json.load(f)
 
-          res_s = (os.environ["STABLE_HACC"], os.environ["STABLE_HA"])
-          res_b = (os.environ["BETA_HACC"], os.environ["BETA_HA"])
-
-          cur_s = (
-              data["latest-stable"]["pytest-hacc"],
-              data["latest-stable"]["ha"],
-          )
-          cur_beta_obj = data.get("latest-beta")
-          cur_b = (
-              (cur_beta_obj["pytest-hacc"], cur_beta_obj["ha"])
-              if cur_beta_obj else ("", "")
-          )
+          res_s = os.environ["STABLE"]
+          res_b = os.environ["BETA"]
+          cur_s = data["latest-stable"]
+          cur_b = data["latest-beta"] or ""
 
           stable_changed = res_s != cur_s
           beta_changed = res_b != cur_b
@@ -191,11 +120,9 @@ jobs:
               raise SystemExit(0)
 
           if stable_changed:
-              data["latest-stable"] = {"ha": res_s[1], "pytest-hacc": res_s[0]}
+              data["latest-stable"] = res_s
           if beta_changed:
-              data["latest-beta"] = (
-                  {"ha": res_b[1], "pytest-hacc": res_b[0]} if res_b[0] else None
-              )
+              data["latest-beta"] = res_b or None
 
           # newline="\n" pins LF, the repo's line-ending default per
           # .editorconfig and .gitattributes, so the rewrite never flips the
@@ -233,20 +160,20 @@ jobs:
               repin(
                   "requirements.txt",
                   r"(?m)^homeassistant==[^\r\n]*",
-                  f"homeassistant=={res_s[1]}",
+                  f"homeassistant=={res_s}",
               )
               repin(
                   "requirements-test.txt",
-                  r"(?m)^pytest-homeassistant-custom-component==[^\r\n]*",
-                  f"pytest-homeassistant-custom-component=={res_s[0]}",
+                  r"(?m)^pytest-homeassistant==[^\r\n]*",
+                  f"pytest-homeassistant=={res_s}",
               )
 
           # Title - single line, summarizes every change.
           parts = []
           if stable_changed:
-              parts.append(f"stable: {res_s[1]}")
+              parts.append(f"stable: {res_s}")
           if beta_changed:
-              parts.append(f"beta: {res_b[1]}" if res_b[1] else "clear beta")
+              parts.append(f"beta: {res_b}" if res_b else "clear beta")
           title = f"Bump HA test matrix ({', '.join(parts)})"
           print(f"title={title}")
 
@@ -260,26 +187,22 @@ jobs:
                   "",
                   "### `latest-stable`",
                   "",
-                  f"- HA: `{cur_s[1]}` -> `{res_s[1]}`",
-                  f"- pytest-hacc: `{cur_s[0]}` -> `{res_s[0]}`",
-                  f"- HA release notes: https://github.com/home-assistant/core/releases/tag/{res_s[1]}",
-                  f"- pytest-hacc release: https://pypi.org/project/pytest-homeassistant-custom-component/{res_s[0]}/",
+                  f"- HA: `{cur_s}` -> `{res_s}`",
+                  f"- HA release notes: https://github.com/home-assistant/core/releases/tag/{res_s}",
                   "- dev/CI pins in `requirements.txt` (homeassistant) and"
-                  " `requirements-test.txt` (pytest-hacc) repinned to match, so the"
+                  " `requirements-test.txt` (pytest-homeassistant) repinned to match, so the"
                   " devcontainer develops against `latest-stable`.",
               ]
           if beta_changed:
               body += ["", "### `latest-beta`", ""]
-              if res_b[1]:
+              if res_b:
                   body += [
-                      f"- HA: `{cur_b[1] or '(none)'}` -> `{res_b[1]}`",
-                      f"- pytest-hacc: `{cur_b[0] or '(none)'}` -> `{res_b[0]}`",
-                      f"- HA release notes: https://github.com/home-assistant/core/releases/tag/{res_b[1]}",
-                      f"- pytest-hacc release: https://pypi.org/project/pytest-homeassistant-custom-component/{res_b[0]}/",
+                      f"- HA: `{cur_b or '(none)'}` -> `{res_b}`",
+                      f"- HA release notes: https://github.com/home-assistant/core/releases/tag/{res_b}",
                   ]
               else:
                   body += [
-                      f"Cleared. The previous beta pin (`{cur_b[1]}`) is no longer"
+                      f"Cleared. The previous beta pin (`{cur_b}`) is no longer"
                       " newer than the current stable pin - there is no upcoming HA"
                       " pre-release on PyPI to test against.",
                   ]

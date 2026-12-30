@@ -1,12 +1,6 @@
 {
-  "$comment": "Pinned Home Assistant + pytest-homeassistant-custom-component versions read by the ha-test-matrix action into the hub validate task's test-matrix input. `minimum` is hand-maintained and must match the homeassistant field in hacs.json. `latest-stable` is bot-maintained by check-ha-version.yml: highest pytest-hacc whose `homeassistant==` pin is a stable release. `latest-beta` is bot-maintained too: highest pytest-hacc whose pin is a pre-release strictly newer than `latest-stable.ha`, or null when no such beta is on PyPI. All three slots gate equally - a regression on any one fails the PR.",
-  "minimum": {
-    "ha": "2026.10.0",
-    "pytest-hacc": "0.13.371"
-  },
-  "latest-stable": {
-    "ha": "2026.10.4",
-    "pytest-hacc": "0.13.375"
-  },
+  "$comment": "Home Assistant versions read by the ha-test-matrix action into the hub validate task's test-matrix input. pytest-homeassistant is released with each Home Assistant version under the same number, so one version names both. `minimum` is hand-maintained and must match the homeassistant field in hacs.json. `latest-stable` is bot-maintained by check-ha-version.yml, the highest stable release on PyPI. `latest-beta` is bot-maintained too, the highest pre-release newer than `latest-stable`, or null when there is none. All three slots gate equally, so a regression on any one fails the PR.",
+  "minimum": "2026.11.0",
+  "latest-stable": "2026.12.4",
   "latest-beta": null
 }

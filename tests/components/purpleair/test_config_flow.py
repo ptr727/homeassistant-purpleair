@@ -250,7 +250,7 @@ async def test_reconfigure_repairs_stale_unique_id(
     An entry reconfigured by an earlier version kept its old key as its
     unique ID while its data holds the new one.
     """
-    hass.config_entries.async_update_entry(
+    hass.config_entries.async_update_entry(  # pyright: ignore[reportUnknownMemberType]  # homeassistant's Undefined sentinel reads as Unknown from an installed package
         config_entry, data={**config_entry.data, CONF_API_KEY: TEST_NEW_API_KEY}
     )
     assert config_entry.unique_id == TEST_API_KEY

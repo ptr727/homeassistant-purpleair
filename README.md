@@ -2,12 +2,12 @@
 
 A Home Assistant custom integration for PurpleAir air-quality sensors.
 
-It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it installs through HACS as a custom repository or by hand.
+It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it installs through the Home Assistant Marketplace or by hand.
 
 ## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
-- **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that HACS installs.
+- **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `purpleair.zip` integration archive that the Marketplace installs.
 
 ### Build Status <!-- omit from toc -->
 
@@ -44,8 +44,8 @@ See [Release History][history] for complete release notes and older versions.
 
 - [Overview](#overview)
 - [Installation](#installation)
-  - [Via HACS (Recommended)](#via-hacs-recommended)
-  - [Manual](#manual)
+  - [Install From the Marketplace](#install-from-the-marketplace)
+  - [Install Manually](#install-manually)
 - [Configuration](#configuration)
   - [1. Get a PurpleAir API Key](#1-get-a-purpleair-api-key)
   - [2. Add the Integration in Home Assistant](#2-add-the-integration-in-home-assistant)
@@ -90,13 +90,16 @@ See [Release History][history] for complete release notes and older versions.
 
 > ⚠️ **Not the built-in PurpleAir integration.** This integration does not import settings from the built-in one. Add your API key and sensors again after installing it.
 
-### Via HACS (Recommended)
+### Install From the Marketplace
 
-1. In HACS, open **Integrations -> ⋮ -> Custom repositories**.
-1. Add `https://github.com/ptr727/homeassistant-purpleair` with category **Integration**.
-1. Install **PurpleAir** from the HACS list and restart Home Assistant.
+The Marketplace is part of Home Assistant 2026.11 and newer.
 
-### Manual
+[![Open this repository in your Home Assistant instance.][install-shield]][install-link]
+
+1. Select the button above to open this repository in your Home Assistant instance.
+1. Download the integration, then restart Home Assistant.
+
+### Install Manually
 
 Copy `custom_components/purpleair/` into your Home Assistant `<config>/custom_components/` directory and restart Home Assistant.
 
@@ -124,7 +127,7 @@ Each sensor is added as a **subentry** under the integration. Two methods:
 
 ### Account-Level Diagnostics
 
-In addition to the per-sensor subentries, the integration registers a single per-config-entry **organization** device (named `<entry-title> organization` - e.g. "PurpleAir organization" for the default integration title) that surfaces account-level information shared across all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & Services -> PurpleAir** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label reads as a defect but is intentional: the organization endpoint is account-scoped (per API key), not per-sensor, so the device deliberately has no subentry parent. The device also disambiguates account-level entities when multiple PurpleAir API keys are configured - without it, entity IDs and friendly names would collide across accounts.
+In addition to the per-sensor subentries, the integration registers one **organization** device per config entry. It is named `<entry-title> organization`, such as "PurpleAir organization" for the default title. It surfaces account-level information shared by all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & Services -> PurpleAir (custom)** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label is intentional. The organization endpoint covers an API key rather than a sensor, so the device has no subentry parent. The device also keeps entity IDs and names from colliding when you configure more than one API key.
 
 ## Sensor Behavior and Calibration
 
@@ -310,7 +313,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [pyright][pyright-link]: Static type checker for Python.
 - [pytest][pytest-link]: Test framework for Python.
 - [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
-- [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
+- [pytest-homeassistant][pytest-homeassistant-link]: Test harness for Home Assistant custom integrations.
 - [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
 - [ShellCheck][shellcheck-link]: Shell script linter.
@@ -342,7 +345,8 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [buildstatus-shield]: https://img.shields.io/github/actions/workflow/status/ptr727/homeassistant-purpleair/publish-release.yml?event=schedule&logo=github&label=Build%20Status
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-purpleair?logo=codecov&label=Coverage
 [hacs-shield]: https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&label=HACS
-[haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.10.0%2B-41BDF5?logo=homeassistant
+[install-shield]: https://my.home-assistant.io/badges/hacs_repository.svg
+[haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5?logo=homeassistant
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-purpleair?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/homeassistant-purpleair?label=License
 [prereleaseversion-shield]: https://img.shields.io/github/v/release/ptr727/homeassistant-purpleair?include_prereleases&filter=*-g*&label=GitHub%20Pre-Release&logo=github&color=orange
@@ -354,6 +358,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [actions-link]: https://github.com/ptr727/homeassistant-purpleair/actions
 [commits-link]: https://github.com/ptr727/homeassistant-purpleair/commits/main
 [github-link]: https://github.com/ptr727/homeassistant-purpleair
+[install-link]: https://my.home-assistant.io/redirect/hacs_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration
 [issues-link]: https://github.com/ptr727/homeassistant-purpleair/issues
 [releases-link]: https://github.com/ptr727/homeassistant-purpleair/releases
 
@@ -411,7 +416,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [purpleair-projects-link]: https://develop.purpleair.com/dashboards/projects
 [pyright-link]: https://github.com/microsoft/pyright
 [pytest-cov-link]: https://github.com/pytest-dev/pytest-cov
-[pytest-homeassistant-custom-component-link]: https://github.com/MatthewFlamm/pytest-homeassistant-custom-component
+[pytest-homeassistant-link]: https://pypi.org/project/pytest-homeassistant/
 [pytest-link]: https://docs.pytest.org/
 [qodo-link]: https://www.qodo.ai/
 [qualityscale-rules-link]: https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/

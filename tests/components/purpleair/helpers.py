@@ -6,16 +6,14 @@ from typing import Any
 from aiohttp import web
 from aiohttp.test_utils import TestClient
 import pytest
-from pytest_homeassistant_custom_component.common import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant_custom_component.common ships no types
+from pytest_homeassistant.common import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant.common ships no types
     MockConfigEntry,
     async_fire_time_changed,
     load_fixture,
     snapshot_platform,
 )
-from pytest_homeassistant_custom_component.components.diagnostics import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant_custom_component.components.diagnostics ships no types
-    get_diagnostics_for_config_entry,  # pyright: ignore[reportUnknownVariableType]  # pytest_homeassistant_custom_component get_diagnostics_for_config_entry takes a bare TestClient
-)
-from pytest_homeassistant_custom_component.syrupy import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant_custom_component.syrupy ships no types
+from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType]  # pytest_homeassistant.components.diagnostics ships no types, and this helper takes a bare TestClient
+from pytest_homeassistant.syrupy import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant.syrupy ships no types
     HomeAssistantSnapshotExtension,
     HomeAssistantSnapshotSerializer,
 )
@@ -87,4 +85,4 @@ def clear_data[_DataT](coordinator: DataUpdateCoordinator[_DataT]) -> None:
 
 def approx(expected: float | None, *, rel: float | None = None) -> object:
     """Compare a float within a tolerance."""
-    return pytest.approx(expected, rel=rel)  # pyright: ignore[reportUnknownMemberType]  # pytest.approx is unannotated
+    return pytest.approx(expected, rel=rel)

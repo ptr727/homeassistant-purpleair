@@ -33,8 +33,8 @@ daily tracker that keeps the test matrix current:
   a release. Its first comment line is `# Publishing model: dispatch-only.` and a reason line follows.
   The audit reads the header's model against the registry's `releaseTrigger` and the publisher's `on:` keys.
 - **The HA-version tracker** ([`check-ha-version.yml`][check-ha-version-yml]) runs
-  **daily**: it resolves the latest stable and beta Home Assistant versions from
-  `pytest-homeassistant-custom-component` on PyPI and records them in `.github/ha-test-versions.json` via an
+  **daily**. It resolves the latest stable and beta Home Assistant versions from
+  `pytest-homeassistant` on PyPI. It records them in `.github/ha-test-versions.json` via an
   App-signed, auto-merged bump PR to `develop`. It **retests**, it does **not** publish - a breaking HA
   release reds the bot PR's CI for a human to fix.
 
@@ -239,8 +239,8 @@ caller that holds Python directories and no such selector.
 - **pytest matrix** in the task's `unit-test` job over the HA versions in `.github/ha-test-versions.json`,
   in three slots. `minimum` is hand-maintained and must match `hacs.json`'s `homeassistant`. `latest-stable`
   and `latest-beta` are bot-maintained, and the beta slot is omitted when null. The
-  [`install-test-deps`][install-test-deps] hook installs each leg's `homeassistant==` and
-  `pytest-homeassistant-custom-component==` pins over the base install. It then applies that Home Assistant
+  [`install-test-deps`][install-test-deps] hook installs each leg's version of `homeassistant` and
+  `pytest-homeassistant` over the base install. It then applies that Home Assistant
   version's own `package_constraints.txt` to them. The task runs pytest under the
   `--cov` selector in `pyproject.toml` and uploads coverage to Codecov, flagged `python-<label>` per leg.
   `latest-stable` runs a second leg, `latest-stable-min-lib`. That leg and `minimum` replace the
@@ -282,8 +282,8 @@ A pull request exercises its own workflow files. No change waits to reach `main`
   `develop`) so both branches stay current and never drift apart; a `develop` bump is sync-only and never
   publishes (merges do not publish here), and a `main` bump likewise ships only when a maintainer next
   dispatches a release. A merged bump does **not** itself publish.
-- **The HA-version tracker** ([`check-ha-version.yml`][check-ha-version-yml]) runs daily,
-  resolves the latest stable and beta HA from `pytest-homeassistant-custom-component` on PyPI, and opens
+- **The HA-version tracker** ([`check-ha-version.yml`][check-ha-version-yml]) runs daily
+  and resolves the latest stable and beta HA from `pytest-homeassistant` on PyPI. It opens
   **one** bundled rolling PR (`ha-version-bump/matrix`) to `develop` via the App, rewriting
   `.github/ha-test-versions.json`. The merge-bot's `ha-version-bump/` rule auto-merges it on green. It
   **retests** (a breaking HA release reds the bot PR's CI for a human), it does **not** publish. The
@@ -394,7 +394,7 @@ A merged change NEVER publishes here. It ships on the next dispatch (D8).
 flowchart TD
     SCH(["schedule daily 06:00 UTC<br/>(or workflow_dispatch)"]):::trig --> CHK
     subgraph CHT ["check-ha-version.yml"]
-        CHK["resolve latest stable + beta HA<br/>from pytest-hacc on PyPI"] --> CHC{"matrix changed?"}:::gate
+        CHK["resolve latest stable + beta HA<br/>from pytest-homeassistant on PyPI"] --> CHC{"matrix changed?"}:::gate
         CHC -- "no" --> CHN(["no PR"]):::stop
         CHC -- "yes" --> CPR["open/refresh PR (App token)<br/>ha-version-bump/matrix -> develop"]
     end
@@ -619,8 +619,8 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   `main` bump ships on the next dispatch. *Prevents a safe update stalling on a human, and cross-branch
   drift; the required checks gate every tier equally, so a bump that breaks a covered path reds CI and stays
   open instead of merging.*
-- **D8.3 HA-version tracker.** Output: the tracker runs daily (and on dispatch), resolves the latest stable
-  and beta HA from `pytest-homeassistant-custom-component` on PyPI, and opens **one** bundled App-signed
+- **D8.3 HA-version tracker.** Output: the tracker runs daily (and on dispatch). It resolves the latest stable
+  and beta HA from `pytest-homeassistant` on PyPI. It opens **one** bundled App-signed
   rolling PR (`ha-version-bump/matrix`) to `develop` rewriting `.github/ha-test-versions.json`; the
   merge-bot's `ha-version-bump/` rule auto-merges it on green. It **retests** (a breaking HA release
   reds the bot PR's CI), it does **not** publish; the publisher's weekly schedule retests the main side.
