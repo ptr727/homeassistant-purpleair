@@ -251,7 +251,7 @@ tests/
 
 #### Imports
 
-- **`.ruff.toml` `[lint.isort]` sets Home Assistant's import conventions.** Those are `force-sort-within-sections` and `known-first-party = ["custom_components", "homeassistant", "tests"]`. So `homeassistant` sorts with the integration as first-party, after the third-party packages.
+- **`.ruff.toml` `[lint.isort]` sets Home Assistant's import conventions.** For example, it sets `force-sort-within-sections`, and `known-first-party` is `["custom_components", "homeassistant", "tests"]`. So `homeassistant` sorts with the integration as first-party, after the third-party packages.
 
 #### Patterns to Avoid
 
@@ -269,7 +269,7 @@ The integration's shipped version lives in `custom_components/ptr727_purpleair/m
 
 #### Linter Cleanliness
 
-- **The `pre-commit` hook runs the `scripts/lint` checks plus the prose and line-ending gates on every commit.** Its configuration is [`.pre-commit-config.yaml`][pre-commit-config], and `scripts/setup` enables it in the base clone. `pytest` and the other lint checks still run by hand before a push, per [OPERATIONS.md "Local Verification"][operations-local-verification].
+- **The `pre-commit` hook runs the `scripts/lint` checks plus the prose and line-ending gates on every commit.** Its configuration is [`.pre-commit-config.yaml`][pre-commit-config]. `pytest` and the other lint checks still run by hand before a push. [OPERATIONS.md "Local Verification"][operations-local-verification] covers those checks and how to enable the hook.
 - **CI is the authoritative gate.** It runs `ruff format --check`, `ruff check`, `mypy --strict`, `pyright`, and `pytest` as separate workflow steps, not by invoking `scripts/lint`.
 
 ## Shell
