@@ -4,6 +4,24 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
 
 It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it installs through the Home Assistant Marketplace or by hand.
 
+## Differences From the Built-in Integration <!-- omit from toc -->
+
+Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This one is separate, and the two can run side by side. Both give the same basic readings at the same refresh interval. This table compares it with the one in Home Assistant 2026.12:
+
+| | This integration | Built-in integration |
+| --- | --- | --- |
+| **Private sensors** | Supported, with a Read Key for each sensor | Not supported |
+| **Your own sensors** | Free to query with their Read Key | Use API points |
+| **Adding a sensor** | Map search, or sensor index | Map search |
+| **Data requested** | Only what enabled entities need, with device details once a day | Every field on every refresh |
+| **Unavailable when** | The request fails, the sensor stops reporting or has no PM data, or its two channels disagree | The request fails |
+| **API points** | Balance and usage sensors, with a repair issue when points run low or out | Not shown |
+| **Extra PM2.5 sensors** | EPA-corrected, US AQI, ALT, and averages from 10 minutes to 1 week | None |
+| **Sensor health** | Confidence, channel state, channel flags, and last seen | None |
+| **VOC** | Off by default, and only on sensors with the gas-sensing hardware | On by default for every sensor |
+| **Changing the API key** | At any time | Only after PurpleAir rejects the key |
+| **Installation** | From the Marketplace | Part of Home Assistant |
+
 ## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
@@ -27,23 +45,10 @@ It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it i
 
 **Version 2.0**:
 
+- ⚠️ The integration has a new domain, so an existing install has to be removed and added again. See [Move From Version 1.0](#move-from-version-10).
+- ⚠️ Settings are not imported from the built-in integration.
+- Runs beside the built-in PurpleAir integration.
 - Requires Home Assistant 2026.11.0 or newer.
-- ⚠️ The integration domain is now `ptr727_purpleair`, so it can run beside Home Assistant's built-in PurpleAir integration. An existing install has to be removed and added again, see [Move From Version 1.0](#move-from-version-10).
-- ⚠️ Settings are no longer imported from the built-in integration. This integration never reads or changes it.
-- The client library is `ptr727-aiopurpleair` 2.0, which installs beside the library the built-in integration uses.
-
-**Version 1.0**:
-
-- Private sensor support via per-sensor read keys (free API points when querying your own sensors).
-- Subentry layout, with one subentry per sensor.
-- Cost-aware field selection - only fields backing enabled entities are requested, and static device-info fields are fetched once per day.
-- Quality-aware availability - entities go unavailable on `channel_state == 0` ("No PM"), a stale `last_seen`, or `confidence < 50` when both PM channels are reporting (single-channel sensors aren't gated on confidence because there's no second channel to cross-check).
-- Account-level **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), backed by a daily refresh of `GET /v1/organization`. A persistent repair issue fires when the balance drops below seven days of consumption or the API rejects requests with `PaymentRequiredError`.
-- Sensor selection from a map - pick nearby public sensors from a radius-filtered map picker.
-- Disabled-by-default derived entities: PM2.5 EPA mass concentration (US EPA piecewise humidity correction) and PM2.5 air quality index (US EPA AQI from the 24-hour average, 2024 NAAQS breakpoints).
-- Enabled-by-default diagnostic entities: Confidence, Channel state, Last seen - these surface the values the availability gate uses, so a sensor marked Unavailable can be diagnosed at a glance from its device card. They cost zero extra API points (already fetched on every refresh).
-- Disabled-by-default diagnostic entities: Channel flags, PM2.5 ALT, PM2.5 10-minute/30-minute/60-minute/6-hour/24-hour/1-week averages.
-- Meets the platinum-tier quality-scale rules (self-assessed).
 
 See [Release History][history] for complete release notes and older versions.
 
@@ -63,6 +68,7 @@ See [Release History][history] for complete release notes and older versions.
   - [PM2.5 Mass Concentration](#pm25-mass-concentration)
   - [Rolling Averages](#rolling-averages)
   - [Internal Temperature and Humidity](#internal-temperature-and-humidity)
+  - [Volatile Organic Compounds](#volatile-organic-compounds)
   - [EPA-Corrected PM2.5 (`PM2.5 EPA Mass Concentration`)](#epa-corrected-pm25-pm25-epa-mass-concentration)
   - [US AQI from 24-Hour PM2.5 (`PM2.5 Air Quality Index`)](#us-aqi-from-24-hour-pm25-pm25-air-quality-index)
   - [Availability Signals](#availability-signals)
@@ -77,16 +83,9 @@ See [Release History][history] for complete release notes and older versions.
 
 ## Overview
 
-**Features beyond Home Assistant's built-in PurpleAir integration**:
+The integration creates a device for each PurpleAir sensor you add, and one for your PurpleAir account. Each sensor is a config subentry with its own optional Read Key.
 
-- **Private sensor support.** Each subentry can supply its own per-sensor **Read Key**, so the integration can query unlisted private sensors and query self-owned sensors at no API-point cost.
-- **Config subentries.** One subentry per sensor (the current HA model) instead of a single config entry holding a list of sensor indices.
-- **Sensor selection from a map.** Pick nearby public sensors from a radius-filtered map picker.
-- **Cost-aware field selection.** Only fields for *enabled* entities are requested. Static device-info fields are fetched once per day instead of every refresh. See [API points and field selection][api-points-and-field-selection].
-- **Quality-aware availability.** Entities are marked unavailable when the sensor reports no PM data (`channel_state == 0`, "No PM"), when it has stopped reporting (`last_seen` older than 10 min), or when both Plantower channels are reporting and disagree too much (`confidence < 50`). Single-channel sensors (PA-I or one channel downgraded) aren't gated on confidence because there's no second channel to cross-check against - on those sensors the displayed Confidence value reflects internal sensor-health checks rather than channel agreement, so values typically sit between 20 and 40 by design and that's not a defect. Confidence, channel state, and last-seen diagnostic entities are all enabled by default so the reason a sensor went unavailable is visible at a glance from the device card.
-- **Hardware-aware entities.** The Volatile organic compounds (IAQ) entity is only created for devices whose `hardware` string indicates a BME680/688 gas sensor (PA-II-ZEN and newer). PA-I and original PA-II boards ship a BME280 with no gas-sensing capability, so the integration skips the entity entirely on those boards rather than registering one that would always sit at `unknown` (the API returns `voc: null`, which HA renders as Unknown for measurement entities). Existing installs that already have the entity registered keep it (the gate is bypassed for entities already present in the entity registry).
-- **Remaining-points diagnostics.** Account-level **Remaining points** and **Consumption rate** sensors (both enabled by default) plus a persistent repair issue when fewer than seven days of points remain or the API rejects requests with `PaymentRequiredError`.
-- **Platinum-tier quality rules (self-assessed).** Home Assistant rates only its built-in integrations, so this rating is our own. It covers the full [HA quality-scale][qualityscale-rules-link] platinum tier: `parallel-updates`, `entity-unavailable`, `log-when-unavailable`, `repair-issues`, `reconfiguration-flow`, entity translations, exception translations, >= 95 % test coverage, and more. See [`quality_scale.yaml`][qualityscale].
+It follows the platinum tier of the [Home Assistant quality scale][qualityscale-rules-link]. Home Assistant rates only its built-in integrations, so this rating is our own. See [`quality_scale.yaml`][qualityscale].
 
 **Why private sensor support matters**:
 
@@ -206,6 +205,10 @@ template:
           {{ [h + 4, 100] | min if h is number else none }}
 ```
 
+### Volatile Organic Compounds
+
+The disabled-by-default **Volatile organic compounds (IAQ)** entity exists only for sensors whose hardware includes a BME680 or BME688 gas sensor, such as the PA-II-ZEN. The PA-I and the original PA-II have no gas sensor.
+
 ### EPA-Corrected PM2.5 (`PM2.5 EPA Mass Concentration`)
 
 A disabled-by-default sensor that applies the US EPA's published correction to the raw PurpleAir PM2.5 output. Reference: **"Fire and Smoke Map Sensor Data Processing"**, EPA Office of Research and Development, revised 2021, page 26 of [`dirEntryId=353088`][epa-pm25-link].
@@ -233,9 +236,13 @@ The breakpoint table and lookup live in `pm25_aqi` in [`sensor.py`][sensor], and
 
 Entities become **unavailable** when any of:
 
-- the sensor's `confidence` score is below 50 % (the two PMS channels disagree too much to trust the average);
-- `channel_state` reports **No PM** (no PM sensor detected at all);
-- `last_seen` is more than 10 minutes behind the coordinator's `data_timestamp_utc` (the sensor has stopped reporting).
+- both PM channels report and the sensor's `confidence` score is below 50 % (the channels disagree too much to trust the average)
+- `channel_state` reports **No PM** (no PM sensor detected at all)
+- `last_seen` is more than 10 minutes behind the coordinator's `data_timestamp_utc` (the sensor has stopped reporting)
+
+A sensor with one working channel has no second channel to compare, so its `confidence` score is not checked. Such a sensor usually scores between 20 and 40, which is normal.
+
+The **Confidence**, **Channel state**, and **Last seen** entities are on by default, so the device page shows why a sensor is unavailable.
 
 Each transition is logged once at `INFO` under the `custom_components.ptr727_purpleair` logger.
 
@@ -417,6 +424,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [github-dependabot-link]: https://github.com/dependabot
 [ha-core-components-link]: https://github.com/home-assistant/core/tree/dev/homeassistant/components/purpleair
 [ha-core-pr-link]: https://github.com/home-assistant/core/pull/140901
+[ha-purpleair-link]: https://www.home-assistant.io/integrations/purpleair/
 [hacs-link]: https://github.com/hacs/integration
 [hacs-xyz-link]: https://hacs.xyz/
 [hassfest-link]: https://github.com/home-assistant/actions

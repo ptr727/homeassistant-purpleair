@@ -137,6 +137,8 @@ Rules that apply in this repository on top of the carried fleet rules. Most are 
 
 Home Assistant's built-in PurpleAir integration owns the `purpleair` domain, and users can run it beside this one. **This integration never reads or changes a `purpleair` config entry, device, entity, or issue.** `test_setup_leaves_built_in_integration_unchanged` guards that.
 
+The README's "Differences From the Built-in Integration" table names the Home Assistant version it was checked against. Check each row against the built-in integration's code before you change that version or add a row.
+
 ### Supported Platforms
 
 Development is **Linux only**: native Linux, WSL2, or the devcontainer. This is the narrowing [`GOVERNANCE.md`](./GOVERNANCE.md) "Supported Development Platforms" describes, recorded here as that section requires. Home Assistant Core has POSIX-only dependencies and does not run natively on Windows, so a Windows-native environment can neither boot the integration with `scripts/develop` nor reliably run the Home Assistant test harness. The `scripts/*` dev loop and the `scripts/lint` gate assume a POSIX shell, and there is no "could not run `scripts/lint` on Windows" exception, since every supported environment has bash.

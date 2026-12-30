@@ -25,6 +25,7 @@
     "aresponses",
     "astral",
     "asyncio",
+    "automations",
     "autoremove",
     "bachya",
     "buildcache",

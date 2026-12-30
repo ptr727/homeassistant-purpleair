@@ -5,12 +5,14 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
 ## Release History
 
 - **Version 2.0**:
+  - ⚠️ The integration domain is `ptr727_purpleair` instead of `purpleair`. The community store accepts only domains that Home Assistant itself does not use.
+    - Version 2.0 does not take over a version 1.0 install. Remove version 1.0, then add your API key and sensors again, see [Move From Version 1.0](./README.md#move-from-version-10).
+    - The default entity IDs stay the same, so existing automations and dashboards that use them keep working. Custom entity IDs, names, and areas have to be set again.
+  - ⚠️ Settings are not imported from the built-in integration. Version 1.0 took over its entry, and version 2.0 never reads or changes its entries, devices, or entities.
+  - Runs beside Home Assistant's built-in PurpleAir integration. Version 1.0 replaced it. The README compares the two in [Differences From the Built-in Integration](./README.md#differences-from-the-built-in-integration).
   - Requires Home Assistant 2026.11.0 or newer, the first release with the Marketplace.
-  - ⚠️ The integration domain is now `ptr727_purpleair`. The community store accepts only domains that Home Assistant itself does not use. An existing install has to be removed and added again, see [Move From Version 1.0](./README.md#move-from-version-10).
-  - The integration can now run beside Home Assistant's built-in PurpleAir integration.
-  - ⚠️ Settings are no longer imported from the built-in integration. This integration never reads or changes its entries, devices, or entities.
-  - Requires `ptr727-aiopurpleair` 2.0, whose import package is `ptr727_aiopurpleair`. It installs beside the `aiopurpleair` library the built-in integration uses.
-  - The logger is now `custom_components.ptr727_purpleair`, and the release file is `ptr727_purpleair.zip`.
+  - Requires `ptr727-aiopurpleair` 2.0, whose import package is `ptr727_aiopurpleair`. Version 1.0 of the library used the same folder as the `aiopurpleair` library of the built-in integration, so only one of them could work.
+  - The logger is `custom_components.ptr727_purpleair`, and the release file is `ptr727_purpleair.zip`. Update any `logger:` setting that names the old one.
 
 - **Version 1.0**:
   - Requires Home Assistant 2026.10.0 or newer.
