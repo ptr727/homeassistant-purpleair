@@ -16,6 +16,8 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
   - **Breaking**: Home Assistant 2026.11 is the minimum version. It is the first release with the Marketplace.
   - Requires `ptr727-aiopurpleair` 2.0, whose import package is `ptr727_aiopurpleair`. Version 1.0 of the library used the same folder as the `aiopurpleair` library of the built-in integration, so only one of them could work.
   - The logger is `custom_components.ptr727_purpleair`, and the release file is `ptr727_purpleair.zip`. Update any `logger:` setting that names the old one.
+  - The setup forms hide the API key and the sensor read keys.
+  - Fixed clearing a sensor read key. Leaving the field blank kept the old key.
   - The README covers requirements, every entity, known limitations, troubleshooting, and removal.
 
 - **Version 1.0**:
