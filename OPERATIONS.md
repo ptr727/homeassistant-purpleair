@@ -74,7 +74,7 @@ Bumping the matrix `minimum` is intentional and rare. Do it in one pull request 
 
 - The `minimum` slot in [`.github/ha-test-versions.json`](./.github/ha-test-versions.json). `pytest-homeassistant` needs a release of the same number.
 - The `homeassistant` field in `hacs.json`.
-- The Home Assistant version badge in the README, and the version in its "Requirements" section.
+- The README's Home Assistant version badge, its "Requirements" section, and its release notes.
 - The version in "Tool Usage" below, and the reason it gives.
 - The version in the header comment of the [`ha-test-matrix`](./.github/actions/ha-test-matrix/action.yml) action, and the reason it gives.
 - Any code that needs the newer API.
