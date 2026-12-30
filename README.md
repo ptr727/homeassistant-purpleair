@@ -2,11 +2,12 @@
 
 A Home Assistant custom integration for PurpleAir air-quality sensors.
 
-It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API, and it installs through the Home Assistant Marketplace or by hand.
+It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API and needs a PurpleAir API key.
+It installs through the Home Assistant Marketplace.
 
 ## Differences From the Built-in Integration <!-- omit from toc -->
 
-Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This one is separate, and the two can run side by side. Both give the same basic readings at the same refresh interval. This table compares it with the one in Home Assistant 2026.12:
+Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This one is separate, and the two can run side by side. Both give the same basic readings at the same refresh interval. This one never reads the other's settings, so it needs its own API key and sensors. This table compares it with the one in Home Assistant 2026.12:
 
 | | This integration | Built-in integration |
 | --- | --- | --- |
@@ -22,6 +23,8 @@ Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This
 | **Changing the API key** | At any time | Only after PurpleAir rejects the key |
 | **Installation** | From the Marketplace | Part of Home Assistant |
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
@@ -32,11 +35,12 @@ Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This
 [![Build Status][buildstatus-shield]][actions-link]\
 [![Last Commit][lastcommit-shield]][commits-link]\
 [![Coverage][coverage-shield]][coverage-link]\
-[![Marketplace Custom Repository][marketplace-shield]][install-link]\
 [![Quality Scale][qualityscale-shield]][qualityscale]\
 [![Home Assistant][haversion-shield]][haversion-link]
 
 ### Releases <!-- omit from toc -->
+
+Releases ship on demand.
 
 [![GitHub Release][releaseversion-shield]][releases-link]\
 [![GitHub Pre-Release][prereleaseversion-shield]][releases-link]
@@ -45,16 +49,17 @@ Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This
 
 **Version 2.0**:
 
-- ⚠️ The integration has a new domain, so an existing install has to be removed and added again. See [Move From Version 1.0](#move-from-version-10).
-- ⚠️ Settings are not imported from the built-in integration.
+- **Breaking**: the integration has a new domain, so an existing install has to be removed and added again. See [Move From Version 1.0](#move-from-version-10).
+- **Breaking**: settings are not imported from the built-in integration.
+- **Breaking**: Home Assistant 2026.11 is the minimum version.
 - Runs beside the built-in PurpleAir integration.
-- Requires Home Assistant 2026.11.0 or newer.
 
 See [Release History][history] for complete release notes and older versions.
 
 ## Table of Contents <!-- omit from toc -->
 
 - [Overview](#overview)
+- [Requirements](#requirements)
 - [Installation](#installation)
   - [Install From the Marketplace](#install-from-the-marketplace)
   - [Install Manually](#install-manually)
@@ -64,6 +69,7 @@ See [Release History][history] for complete release notes and older versions.
   - [2. Add the Integration in Home Assistant](#2-add-the-integration-in-home-assistant)
   - [3. Add Sensors](#3-add-sensors)
   - [Account-Level Diagnostics](#account-level-diagnostics)
+- [Entities](#entities)
 - [Sensor Behavior and Calibration](#sensor-behavior-and-calibration)
   - [PM2.5 Mass Concentration](#pm25-mass-concentration)
   - [Rolling Averages](#rolling-averages)
@@ -75,11 +81,16 @@ See [Release History][history] for complete release notes and older versions.
   - [API Points and Field Selection](#api-points-and-field-selection)
 - [Read Keys](#read-keys)
   - [Switch an Existing Sensor to a Read Key](#switch-an-existing-sensor-to-a-read-key)
+- [Known Limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+- [Removal](#removal)
 - [Questions or Issues](#questions-or-issues)
 - [Contributing](#contributing)
 - [3rd Party Tools](#3rd-party-tools)
 - [Credits](#credits)
 - [License](#license)
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Overview
 
@@ -93,26 +104,31 @@ It follows the platinum tier of the [Home Assistant quality scale][qualityscale-
 
 **Sensor owners can access data for their own sensors free of charge**, see [PurpleAir community: API points for sensor owners][free-points-link]. To run this integration long-term at no cost for your own sensors, use the **Read Key** that was provided via email during sensor registration.
 
-## Installation
+## Requirements
 
-> ⚠️ **Not the built-in PurpleAir integration.** The two are separate and can run side by side. This one does not import settings from the built-in one, so add your API key and sensors again after installing it.
+- Home Assistant 2026.11 or later.
+- A PurpleAir account with an API key. See [1. Get a PurpleAir API Key][get-api-key].
+- API points, or the Read Key of each sensor you own. A sensor queried with its own Read Key costs no points.
+- An internet connection, since the readings come from the PurpleAir cloud.
 
 <!-- ha-marketplace:exclude-start -->
 
+## Installation
+
 ### Install From the Marketplace
 
-The Marketplace is part of Home Assistant 2026.11 and newer.
+The Marketplace is built into Home Assistant 2026.11 and later, where it replaced HACS.
 
-[![Open this repository in your Home Assistant instance.][install-shield]][install-link]
+1. Open this repository in the Marketplace with the button below. Or open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-purpleair`.
+   The Marketplace asks you to connect a GitHub account first if you have not.
+1. Install **PurpleAir (custom)** and restart Home Assistant.
+1. Add your API key and sensors as [Configuration][configuration] describes.
 
-1. Select the button above to open this repository in your Home Assistant instance.
-1. Download **PurpleAir (custom)**, then restart Home Assistant.
+[![Open this repository in the Marketplace][marketplace-shield]][marketplace-link]
 
 ### Install Manually
 
 Copy `custom_components/ptr727_purpleair/` into your Home Assistant `<config>/custom_components/` directory and restart Home Assistant.
-
-<!-- ha-marketplace:exclude-end -->
 
 ### Move From Version 1.0
 
@@ -122,6 +138,8 @@ Version 2.0 has a new integration domain, so it does not take over a version 1.0
 1. Delete the PurpleAir entry in **Settings -> Devices & services**, remove version 1.0, and restart Home Assistant.
 1. Check that `<config>/custom_components/purpleair/` is gone.
 1. Install version 2.0, then add your API key and sensors.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -134,7 +152,9 @@ Version 2.0 has a new integration domain, so it does not take over a version 1.0
 
 ### 2. Add the Integration in Home Assistant
 
-**Settings -> Devices & Services -> Add Integration -> PurpleAir (custom)** and paste your API key.
+Open **Settings -> Devices & services -> Add Integration**, select **PurpleAir (custom)**, and paste your API key.
+
+The entry has one option, **Show sensor location on map**, which is off by default. It adds each sensor's latitude and longitude to its entities.
 
 ### 3. Add Sensors
 
@@ -147,7 +167,31 @@ Each sensor is added as a **subentry** under the integration. Two methods:
 
 ### Account-Level Diagnostics
 
-In addition to the per-sensor subentries, the integration registers one **organization** device per config entry. It is named `<entry-title> organization`, such as "PurpleAir organization" for the default title. It surfaces account-level information shared by all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & Services -> PurpleAir (custom)** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label is intentional. The organization endpoint covers an API key rather than a sensor, so the device has no subentry parent. The device also keeps entity IDs and names from colliding when you configure more than one API key.
+In addition to the per-sensor subentries, the integration registers one **organization** device per config entry. It is named `<entry-title> organization`, such as "PurpleAir organization" for the default title. It surfaces account-level information shared by all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & services -> PurpleAir (custom)** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label is intentional. The organization endpoint covers an API key rather than a sensor, so the device has no subentry parent. The device also keeps entity IDs and names from colliding when you configure more than one API key.
+
+## Entities
+
+Every enabled entity updates every 5 minutes, except the two on the organization device, which update once a day.
+To turn on an entity that is off by default, open its device page and enable it there.
+
+| Entity | On | What it reports | Default |
+| --- | --- | --- | --- |
+| **PM1**, **PM2.5**, **PM10** | Each sensor | Mass concentration of particles up to that size, in µg/m³ | On |
+| **Temperature**, **Humidity** | Each sensor | Readings from inside the sensor housing. See [Internal Temperature and Humidity][internal-temperature] | On |
+| **Pressure** | Each sensor | Air pressure at the sensor | On |
+| **Confidence** | Each sensor | How well the two particle channels agree, from 0 to 100 % | On |
+| **Channel state** | Each sensor | Which particle channels the sensor has | On |
+| **Last seen** | Each sensor | When the sensor last reported to PurpleAir | On |
+| **Channel flags** | Each sensor | Which particle channels PurpleAir has marked as downgraded | Off |
+| **PM2.5 EPA mass concentration** | Each sensor | PM2.5 with the US EPA correction. See [EPA-Corrected PM2.5][epa-corrected-pm25] | Off |
+| **PM2.5 air quality index** | Each sensor | US AQI from the 24-hour average. See [US AQI from 24-Hour PM2.5][us-aqi] | Off |
+| **PM2.5 ALT mass concentration** | Each sensor | PM2.5 by the ALT-CF3 formula | Off |
+| **PM2.5 averages** | Each sensor | Averages over 10, 30, and 60 minutes, 6 and 24 hours, and 1 week, each its own entity | Off |
+| **Count concentrations** | Each sensor | Particle counts from 0.3 to 10 µm, one entity for each of six sizes | Off |
+| **Volatile organic compounds (IAQ)** | Sensors with a gas sensor | Air quality reading of the gas sensor. See [Volatile Organic Compounds][voc] | Off |
+| **RSSI**, **Uptime** | Each sensor | Wi-Fi signal strength, and time since the sensor last restarted | Off |
+| **Remaining points** | The organization | API points left on your PurpleAir account | On |
+| **Consumption rate** | The organization | API points used per day | On |
 
 ## Sensor Behavior and Calibration
 
@@ -242,9 +286,9 @@ Entities become **unavailable** when any of:
 
 A sensor with one working channel has no second channel to compare, so its `confidence` score is not checked. Such a sensor usually scores between 20 and 40, which is normal.
 
-The **Confidence**, **Channel state**, and **Last seen** entities are on by default, so the device page shows why a sensor is unavailable.
+Every entity of the sensor goes unavailable together, **Confidence**, **Channel state**, and **Last seen** included. Their history shows the last values before that.
 
-Each transition is logged once at `INFO` under the `custom_components.ptr727_purpleair` logger.
+Each entity logs the change once at `INFO`, with the reason, under the `custom_components.ptr727_purpleair` logger.
 
 ### API Points and Field Selection
 
@@ -260,7 +304,7 @@ PurpleAir charges API points per **field** per sensor per call. The integration 
 | `AVAILABILITY_FIELDS` | `last_seen`, `confidence`, `channel_state`, `channel_flags` | Every refresh (5 min) |
 | Per-entity fields | e.g. `temperature`, `humidity`, `pm2.5`, `pm2.5_24hour` | Every refresh, only for enabled entities |
 
-Reloading the config entry (**Settings -> Devices & Services -> PurpleAir (custom)**, then **Reload** in the three-dot menu) forces an immediate static re-fetch. That is useful after a firmware update or sensor relocation.
+Reloading the config entry (**Settings -> Devices & services -> PurpleAir (custom)**, then **Reload** in the three-dot menu) forces an immediate static re-fetch. That is useful after a firmware update or sensor relocation.
 
 **Measured cost** for a default install of **one sensor with the six enabled-by-default entities** (temperature, humidity, pressure, PM1.0/PM2.5/PM10 mass concentrations). Both rows query the same 16 fields (4 availability + 6 default-enabled entity fields + 6 static device fields); the difference is whether the static fields ride along on every refresh or only once per day:
 
@@ -286,9 +330,40 @@ A separate **PurpleAir API points are exhausted** repair issue fires (severity e
 
 If you own a sensor, switching it to use a per-sensor Read Key makes its API queries free. See [PurpleAir community: API points for sensor owners][free-points-link]. This is the recommended remediation when the [low-points repair issue][api-points-and-field-selection] fires on a small account.
 
-In **Settings -> Devices & Services -> PurpleAir (custom)**, open the three-dot menu next to the sensor and select **Configure**. Then enter the sensor's Read Key. The integration validates the key against PurpleAir before saving and reloads on success. Only the sensor's API authentication changes, so history, entity IDs, and devices are preserved. The same flow can clear an existing Read Key by leaving the field blank, or replace one that's been rotated.
+In **Settings -> Devices & services -> PurpleAir (custom)**, open the three-dot menu next to the sensor and select **Configure**. Then enter the sensor's Read Key. The integration validates the key against PurpleAir before saving and reloads on success. Only the sensor's API authentication changes, so history, entity IDs, and devices are preserved. The same flow can clear an existing Read Key by leaving the field blank, or replace one that's been rotated.
 
 The Read Key can also be added at sensor-add time for new sensors. See [3. Add Sensors][add-sensors].
+
+## Known Limitations
+
+- The readings come from the PurpleAir cloud. The integration does not talk to a sensor on your own network.
+- The refresh interval is fixed at 5 minutes.
+- Map search finds public sensors only. Add a private sensor by its index and Read Key.
+- Temperature and humidity are measured inside the sensor housing, so they are not the ambient values.
+- The EPA correction is meant for outdoor sensors.
+- While a sensor is unavailable, its health entities are too. The debug log gives the reason.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| Adding the integration says to use the READ key | Copy the key of type READ from the [API Keys page][purpleair-keys-link] |
+| Adding a sensor says the read key does not match | Check the Read Key in the registration email for that sensor |
+| Adding a sensor says it was not found, or shows an unexpected error | Check the sensor index, and the Read Key of a private sensor. The Home Assistant log may name the error |
+| Home Assistant asks you to re-authenticate | PurpleAir rejected the API key. Enter a valid one |
+| A repair issue says points are running low or are exhausted | Buy points, or use Read Keys for your own sensors. See [API Points and Field Selection][api-points-and-field-selection] |
+| All entities of one sensor are unavailable | See [Availability Signals][availability-signals] for the causes. The debug log names the one that applies |
+| All sensors are unavailable | PurpleAir could not be reached, or it rejected the request. The Home Assistant log names the error |
+| There is no VOC entity | The sensor has no gas sensor. See [Volatile Organic Compounds][voc] |
+
+## Removal
+
+1. Open **Settings -> Devices & services**, select **PurpleAir (custom)**, and delete each of its entries.
+1. Open **PurpleAir (custom)** in **Settings -> Marketplace** and uninstall it. After a manual install, delete `<config>/custom_components/ptr727_purpleair/` instead.
+1. Restart Home Assistant.
+1. Change each automation, script, and dashboard that uses its entities.
+
+The built-in PurpleAir integration, its devices, and its entities stay as they are.
 
 ## Questions or Issues
 
@@ -298,6 +373,8 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
   - Attach a debug log to the report. Open **Settings -> Devices & services**, select this integration, and select **Enable debug logging** in its three-dot menu. Reproduce the issue, select **Disable debug logging** in the same menu, and download the log. The log can hold sensor names, locations, and Read Keys, and your PurpleAir organization name. Remove private details before you post it.
   - Attach the diagnostics file too, from **Download diagnostics** in the menu of the PurpleAir entry on the same page. Your API key is redacted in it, and sensor names are not. Version 1.0.213 and earlier also leave every `sensor_read_key` you entered in it, so remove those values before you post it.
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Contributing
 
@@ -348,6 +425,8 @@ The third-party tools, libraries, and actions this project depends on.
 - [shfmt][shfmt-link]: Shell script formatter.
 - [uv][uv-link]: Python package and project manager.
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Credits
 
 This integration is an independent implementation based on the [`home-assistant/core` PurpleAir component][ha-core-components-link].\
@@ -365,18 +444,23 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [account-level-diagnostics]: #account-level-diagnostics
 [add-sensors]: #3-add-sensors
 [api-points-and-field-selection]: #api-points-and-field-selection
+[availability-signals]: #availability-signals
+[configuration]: #configuration
 [epa-corrected-pm25]: #epa-corrected-pm25-pm25-epa-mass-concentration
+[get-api-key]: #1-get-a-purpleair-api-key
+[internal-temperature]: #internal-temperature-and-humidity
 [switch-sensor-to-read-key]: #switch-an-existing-sensor-to-a-read-key
+[us-aqi]: #us-aqi-from-24-hour-pm25-pm25-air-quality-index
+[voc]: #volatile-organic-compounds
 
 <!-- Shields -->
 
 [buildstatus-shield]: https://img.shields.io/github/actions/workflow/status/ptr727/homeassistant-purpleair/publish-release.yml?event=schedule&logo=github&label=Build%20Status
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-purpleair?logo=codecov&label=Coverage
 [haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5?logo=homeassistant
-[install-shield]: https://my.home-assistant.io/badges/hacs_repository.svg
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-purpleair?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/homeassistant-purpleair?label=License
-[marketplace-shield]: https://img.shields.io/badge/Marketplace-Custom_Repository-41BDF5?logo=homeassistantcommunitystore
+[marketplace-shield]: https://my.home-assistant.io/badges/marketplace_repository.svg
 [prereleaseversion-shield]: https://img.shields.io/github/v/release/ptr727/homeassistant-purpleair?include_prereleases&filter=*-g*&label=GitHub%20Pre-Release&logo=github&color=orange
 [qualityscale-shield]: https://img.shields.io/badge/Quality_Scale-Platinum-9C27B0?logo=homeassistant
 [releaseversion-shield]: https://img.shields.io/github/v/release/ptr727/homeassistant-purpleair?logo=github&label=GitHub%20Release
@@ -386,8 +470,8 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [actions-link]: https://github.com/ptr727/homeassistant-purpleair/actions
 [commits-link]: https://github.com/ptr727/homeassistant-purpleair/commits/main
 [github-link]: https://github.com/ptr727/homeassistant-purpleair
-[install-link]: https://my.home-assistant.io/redirect/hacs_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration
 [issues-link]: https://github.com/ptr727/homeassistant-purpleair/issues
+[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration
 [releases-link]: https://github.com/ptr727/homeassistant-purpleair/releases
 
 <!-- Repo -->
