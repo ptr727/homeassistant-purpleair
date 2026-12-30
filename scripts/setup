@@ -147,6 +147,8 @@ received = signal.SIGINT
 
 def on_term(signum: int, frame: object) -> None:
     global received
+    if received == signal.SIGTERM:
+        return
     received = signal.SIGTERM
     raise KeyboardInterrupt
 
