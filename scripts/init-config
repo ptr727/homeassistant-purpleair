@@ -10,22 +10,50 @@
 set -Eeuo pipefail
 
 usage="Usage: scripts/init-config [-h | --help]
-Seed a minimal config/configuration.yaml if none exists."
+Seed a minimal config/configuration.yaml if none exists.
+Exit status 64 means a refused argument, and nothing was changed."
+refuse() {
+    echo "Unrecognized arguments: $*" >&2
+    echo "$usage" >&2
+    exit 64
+}
 if (($# > 0)); then
     if (($# == 1)) && [[ "$1" == -h || "$1" == --help ]]; then
         echo "$usage"
         exit 0
     fi
-    echo "Unexpected arguments: $*" >&2
-    echo "$usage" >&2
-    exit 2
+    refuse "$@"
 fi
+
+staged=""
+on_exit() {
+    local status=$?
+    if [[ -n "${staged}" ]]; then
+        rm -f "${staged}"
+    fi
+    # 64 is reserved for a refused argument, so a command that fails with it becomes 1.
+    if ((status == 64)); then
+        exit 1
+    fi
+}
+trap on_exit EXIT
+on_signal() {
+    trap '' INT TERM
+    echo "scripts/init-config: interrupted by SIG$1" >&2
+    trap - "$1"
+    kill -s "$1" "$$"
+    exit "$2"
+}
+trap 'on_signal INT 130' INT
+trap 'on_signal TERM 143' TERM
 
 cd "$(dirname "$0")/.."
 
 if [[ ! -f config/configuration.yaml ]]; then
     mkdir -p config
-    cat >config/configuration.yaml <<'YAML'
+    # A partial file would be kept by every later run, so the content is staged and renamed into place.
+    staged="config/configuration.yaml.$$.tmp"
+    cat >"${staged}" <<'YAML'
 # Minimal config for developing the PurpleAir integration in the devcontainer.
 # default_config is omitted on purpose (see scripts/init-config). Add the
 # integration from the UI: Settings -> Devices & Services -> Add Integration.
@@ -36,5 +64,6 @@ logger:
   logs:
     custom_components.ptr727_purpleair: debug
 YAML
+    mv "${staged}" config/configuration.yaml
     echo "Seeded minimal config/configuration.yaml"
 fi

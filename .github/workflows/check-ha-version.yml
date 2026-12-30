@@ -29,7 +29,7 @@ jobs:
         # it up via the actor guard. `client-id` replaces the deprecated
         # `app-id` per actions/create-github-app-token v3+.
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.CODEGEN_APP_CLIENT_ID }}
           private-key: ${{ secrets.CODEGEN_APP_PRIVATE_KEY }}
@@ -56,24 +56,51 @@ jobs:
         id: resolve
         # Each pytest-homeassistant release carries the number of the Home Assistant version it tests.
         # So PyPI's release list names both, and yanked releases are skipped.
+        # A stable Home Assistant release the harness still lacks after 14 days means the harness stopped publishing.
+        # The matrix then goes stale while every run stays green, so the last step of this job fails on it.
         run: |
           set -Eeuo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime as dt
           import json
           import urllib.request
           from packaging.version import Version
 
-          with urllib.request.urlopen("https://pypi.org/pypi/pytest-homeassistant/json", timeout=15) as r:
-              releases = json.load(r)["releases"]
+          GRACE = dt.timedelta(days=14)
 
-          versions = sorted(
-              Version(v) for v, files in releases.items() if any(not f["yanked"] for f in files)
+          def releases(package):
+              """Return when each version still installable from PyPI was uploaded."""
+              url = f"https://pypi.org/pypi/{package}/json"
+              with urllib.request.urlopen(url, timeout=15) as r:
+                  files = json.load(r)["releases"]
+              return {
+                  Version(version): min(
+                      dt.datetime.fromisoformat(f["upload_time_iso_8601"])
+                      for f in uploaded
+                  )
+                  for version, uploaded in files.items()
+                  if any(not f["yanked"] for f in uploaded)
+              }
+
+          harness = releases("pytest-homeassistant")
+          core = releases("homeassistant")
+
+          stable = max((v for v in harness if not v.is_prerelease), default=None)
+          if stable is None:
+              raise SystemExit("No stable pytest-homeassistant release found on PyPI.")
+
+          beta = max((v for v in harness if v.is_prerelease and v > stable), default="")
+
+          now = dt.datetime.now(dt.UTC)
+          missing = sorted(
+              version
+              for version, uploaded in core.items()
+              if not version.is_prerelease and version > stable and now - uploaded > GRACE
           )
-          stable = max(v for v in versions if not v.is_prerelease)
-          newest = versions[-1]
 
           print(f"stable={stable}")
-          print(f"beta={newest if newest > stable else ''}")
+          print(f"beta={beta}")
+          print(f"missing={' '.join(map(str, missing))}")
           PY
 
       # ---- Apply changes + open one PR per cron tick ---------------------
@@ -237,3 +264,14 @@ jobs:
           title: ${{ steps.apply.outputs.title }}
           commit-message: ${{ steps.apply.outputs.title }}
           body: ${{ steps.apply.outputs.body }}
+
+      # Last, so a bump that is available still opens its pull request first.
+      - name: Check that the test harness is still published step
+        env:
+          MISSING: ${{ steps.resolve.outputs.missing }}
+        run: |
+          set -Eeuo pipefail
+          if [[ -n "$MISSING" ]]; then
+            echo "::error::pytest-homeassistant has no release for Home Assistant $MISSING, more than 14 days after release, so the test matrix is stale."
+            exit 1
+          fi

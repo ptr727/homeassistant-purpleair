@@ -9,10 +9,15 @@ addopts = ["-ra", "-p", "no:respx", "--cov=custom_components/ptr727_purpleair", 
 # The hub validate task type-checks with mypy wherever this section exists, and with no paths of its own.
 # Platinum quality-scale rule "strict-typing" requires a clean strict run.
 [tool.mypy]
-files = ["custom_components/ptr727_purpleair"]
+files = ["custom_components/ptr727_purpleair", "tests"]
+explicit_package_bases = true
 strict = true
 follow_imports = "silent"
 platform = "linux"
+
+[[tool.mypy.overrides]]
+module = ["pytest_homeassistant.*"]
+follow_untyped_imports = true
 
 # Pylint isn't part of the CI gate (scripts/lint runs ruff + mypy --strict),
 # but the VS Code Python extension surfaces pylint diagnostics inline. Most

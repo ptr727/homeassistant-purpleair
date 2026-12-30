@@ -1,4 +1,4 @@
-"""Interrupt tests for scripts/setup, which holds a background download child while it runs."""
+"""Argument, exit status, and interrupt tests for the dev-loop scripts."""
 
 from __future__ import annotations
 
@@ -12,7 +12,18 @@ import time
 
 import pytest
 
-SETUP = Path(__file__).parents[2] / "scripts" / "setup"
+SCRIPTS = Path(__file__).parents[2] / "scripts"
+NAMES = ["setup", "fix", "lint", "develop", "init-config"]
+SIGNALS = [
+    pytest.param(
+        signal.SIGINT,
+        marks=pytest.mark.skipif(
+            signal.getsignal(signal.SIGINT) is signal.SIG_IGN,
+            reason="the script keeps a SIGINT it inherits as ignored, as a background job's is",
+        ),
+    ),
+    signal.SIGTERM,
+]
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32",
@@ -56,46 +67,21 @@ def _wait_for_file(path: Path, timeout: float) -> str:
     pytest.fail(f"{path.name} was not written within {timeout} seconds")
 
 
-@pytest.mark.parametrize(
-    "signum",
-    [
-        pytest.param(
-            signal.SIGINT,
-            marks=pytest.mark.skipif(
-                signal.getsignal(signal.SIGINT) is signal.SIG_IGN,
-                reason="the script keeps a SIGINT it inherits as ignored, as a background job's is",
-            ),
-        ),
-        signal.SIGTERM,
-    ],
-)
+@pytest.mark.parametrize("signum", SIGNALS)
 def test_setup_interrupted_stops_its_download_and_dies_by_the_signal(
     tmp_path: Path, signum: signal.Signals
 ) -> None:
     """A signal mid-download stops the curl child, prints one line with no traceback, and re-raises."""
-    checkout = tmp_path / "checkout"
-    (checkout / "scripts").mkdir(parents=True)
-    shutil.copy2(SETUP, checkout / "scripts" / "setup")
-
-    stubs = tmp_path / "stubs"
-    stubs.mkdir()
-    for name, body in STUBS.items():
-        stub = stubs / name
-        stub.write_text(body)
-        stub.chmod(0o755)
-
+    checkout = _copy_script(tmp_path, "setup")
     curl_pid_file = tmp_path / "curl.pid"
     env = {
-        **os.environ,
-        "PATH": os.pathsep.join(
-            [str(stubs), str(Path(sys.executable).parent), "/usr/bin", "/bin"]
-        ),
+        **_stub_env(tmp_path, STUBS, extra_path=[Path(sys.executable).parent]),
         "CURL_PID_FILE": str(curl_pid_file),
         "STUB_UV_LOG": str(tmp_path / "uv.log"),
     }
     process = subprocess.Popen(
         ["bash", str(checkout / "scripts" / "setup")],
-        cwd=tmp_path,
+        cwd=_outside(tmp_path),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -124,3 +110,233 @@ def test_setup_interrupted_stops_its_download_and_dies_by_the_signal(
         "pip install --constraint constraints.txt --requirement requirements.txt"
         " --requirement requirements-test.txt"
     ) in uv_calls
+
+
+def _copy_script(tmp_path: Path, name: str) -> Path:
+    """Copy one script into a scratch checkout, so a run can never touch this one."""
+    checkout = tmp_path / "checkout"
+    (checkout / "scripts").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(SCRIPTS / name, checkout / "scripts" / name)
+    return checkout
+
+
+# These are the tools that change the host or the tree, and each is a stub in every run.
+GUARDED = [
+    "curl",
+    "git",
+    "hass",
+    "mypy",
+    "npm",
+    "pre-commit",
+    "pyright",
+    "ruff",
+    "sudo",
+    "uv",
+]
+
+
+def _outside(tmp_path: Path) -> Path:
+    """Return the directory every script starts in.
+
+    It holds no .venv to source and no tree to rewrite, should a script lose its own cd.
+    """
+    directory = tmp_path / "outside"
+    directory.mkdir(exist_ok=True)
+    return directory
+
+
+def _stub_env(
+    tmp_path: Path, stubs: dict[str, str], extra_path: list[Path] | None = None
+) -> dict[str, str]:
+    """Return an environment whose PATH finds the stubs ahead of the system tools.
+
+    Each guarded tool fails at once and logs its call, unless the test gives its own stub.
+    """
+    directory = tmp_path / "stubs"
+    directory.mkdir()
+    guards = {
+        name: f'#!/bin/sh\necho "{name} $*" >> "$STUB_CALL_LOG"\nexit 1\n'
+        for name in GUARDED
+    }
+    for name, body in {**guards, **stubs}.items():
+        stub = directory / name
+        stub.write_text(body)
+        stub.chmod(0o755)
+    path = os.pathsep.join(
+        [str(directory), *map(str, extra_path or []), "/usr/bin", "/bin"]
+    )
+    return {
+        **os.environ,
+        "PATH": path,
+        "STUB_CALL_LOG": str(tmp_path / "calls.log"),
+    }
+
+
+def _run(
+    script: Path, *args: str, env: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    """Run a script to completion."""
+    return subprocess.run(
+        ["bash", str(script), *args],
+        cwd=_outside(script.parents[2]),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("flag", ["-h", "--help"])
+def test_help_names_the_refusal_status_and_changes_nothing(
+    tmp_path: Path, name: str, flag: str
+) -> None:
+    """Help opens on the usage line, names status 64, and writes nothing."""
+    checkout = _copy_script(tmp_path, name)
+
+    result = _run(checkout / "scripts" / name, flag, env=_stub_env(tmp_path, {}))
+
+    assert result.returncode == 0
+    assert result.stdout.startswith(f"Usage: scripts/{name} ")
+    assert "Exit status 64 means a refused argument" in result.stdout
+    assert sorted(path.name for path in checkout.iterdir()) == ["scripts"]
+    assert not (tmp_path / "calls.log").exists()
+
+
+@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("args", [["--bogus"], ["--help", "extra"]])
+def test_refused_argument_exits_64_and_changes_nothing(
+    tmp_path: Path, name: str, args: list[str]
+) -> None:
+    """A refusal names the arguments, exits 64, and writes nothing."""
+    checkout = _copy_script(tmp_path, name)
+
+    result = _run(checkout / "scripts" / name, *args, env=_stub_env(tmp_path, {}))
+
+    assert result.returncode == 64
+    assert f"Unrecognized arguments: {' '.join(args)}" in result.stderr
+    assert sorted(path.name for path in checkout.iterdir()) == ["scripts"]
+    assert not (tmp_path / "calls.log").exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "command"),
+    [("setup", "uv"), ("fix", "ruff"), ("lint", "ruff"), ("init-config", "mkdir")],
+)
+def test_command_exiting_64_is_not_reported_as_a_refusal(
+    tmp_path: Path, name: str, command: str
+) -> None:
+    """A failed command's own 64 becomes 1."""
+    checkout = _copy_script(tmp_path, name)
+    (checkout / ".venv" / "bin").mkdir(parents=True)
+    (checkout / ".venv" / "bin" / "activate").touch()
+    env = _stub_env(tmp_path, {command: "#!/bin/sh\nexit 64\n"})
+
+    result = _run(checkout / "scripts" / name, env=env)
+
+    assert result.returncode == 1
+
+
+def test_init_config_seeds_the_config_and_leaves_no_staged_file(tmp_path: Path) -> None:
+    """A full run leaves only the finished configuration."""
+    checkout = _copy_script(tmp_path, "init-config")
+
+    result = _run(checkout / "scripts" / "init-config", env=_stub_env(tmp_path, {}))
+
+    assert result.returncode == 0
+    config = checkout / "config"
+    assert [path.name for path in config.iterdir()] == ["configuration.yaml"]
+    assert (
+        "custom_components.ptr727_purpleair: debug"
+        in (config / "configuration.yaml").read_text()
+    )
+
+
+# Each stub records its process ID and blocks, holding the script mid-run until the signal arrives.
+BLOCK = '#!/bin/sh\necho $$ > "$STUB_PID_FILE"\nexec sleep 60\n'
+
+
+@pytest.mark.parametrize("signum", SIGNALS)
+@pytest.mark.parametrize(
+    ("name", "command"),
+    [("fix", "ruff"), ("lint", "ruff"), ("init-config", "mv")],
+)
+def test_interrupted_foreground_script_dies_by_the_signal(
+    tmp_path: Path, name: str, command: str, signum: signal.Signals
+) -> None:
+    """A signal to the process group, as Ctrl-C sends, ends the script with one line naming it."""
+    checkout = _copy_script(tmp_path, name)
+    (checkout / ".venv" / "bin").mkdir(parents=True)
+    (checkout / ".venv" / "bin" / "activate").touch()
+    pid_file = tmp_path / "stub.pid"
+    env = {
+        **_stub_env(tmp_path, {command: BLOCK}),
+        "STUB_PID_FILE": str(pid_file),
+    }
+    process = subprocess.Popen(
+        ["bash", str(checkout / "scripts" / name)],
+        cwd=_outside(tmp_path),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        _wait_for_file(pid_file, timeout=30)
+        os.killpg(process.pid, signum)
+        _, stderr = process.communicate(timeout=10)
+    finally:
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+
+    assert process.returncode == -signum
+    assert stderr.splitlines()[-1:] == [f"scripts/{name}: interrupted by {signum.name}"]
+    assert not list(checkout.glob("config/*"))
+
+
+@pytest.mark.parametrize("stubborn", ["python3", "curl"])
+def test_setup_kills_a_download_child_that_ignores_sigterm(
+    tmp_path: Path, stubborn: str
+) -> None:
+    """A stage of the download ignoring SIGTERM is killed at its bound, and a second signal changes nothing."""
+    checkout = _copy_script(tmp_path, "setup")
+    pid_file = tmp_path / "stub.pid"
+    env = {
+        **_stub_env(
+            tmp_path,
+            {
+                **STUBS,
+                stubborn: '#!/bin/sh\ntrap "" TERM\necho $$ > "$STUB_PID_FILE"\nexec sleep 60\n',
+            },
+            extra_path=[Path(sys.executable).parent],
+        ),
+        "STUB_PID_FILE": str(pid_file),
+        "STUB_UV_LOG": str(tmp_path / "uv.log"),
+    }
+    process = subprocess.Popen(
+        ["bash", str(checkout / "scripts" / "setup")],
+        cwd=_outside(tmp_path),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        stub_pid = int(_wait_for_file(pid_file, timeout=30))
+        os.killpg(process.pid, signal.SIGTERM)
+        time.sleep(0.5)
+        process.send_signal(signal.SIGINT)
+        _, stderr = process.communicate(timeout=30)
+        stub_survived = _alive(stub_pid)
+    finally:
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+
+    assert process.returncode == -signal.SIGTERM
+    assert stderr.splitlines()[-1:] == ["scripts/setup: interrupted by SIGTERM"]
+    assert not stub_survived

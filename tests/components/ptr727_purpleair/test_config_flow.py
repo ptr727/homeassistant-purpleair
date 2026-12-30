@@ -39,7 +39,7 @@ from custom_components.ptr727_purpleair.const import (
     DOMAIN,
     TITLE,
 )
-from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState, ConfigSubentry
 from homeassistant.const import (
     CONF_API_KEY,
     CONF_BASE,
@@ -72,7 +72,7 @@ from .const import (
     TEST_SENSOR_INDEX1,
     TEST_SENSOR_READ_KEY,
 )
-from .helpers import MockConfigEntry, async_configure
+from .helpers import MockConfigEntry, async_configure, start_subentry_reconfigure
 
 
 async def test_user_init(
@@ -177,13 +177,11 @@ async def test_reconfigure(
     assert result.get(CONF_REASON) == CONF_RECONFIGURE_SUCCESSFUL
 
     assert config_entry.data[CONF_API_KEY] == TEST_NEW_API_KEY
-    # The unique ID follows the key, so a later reauth with it matches.
     assert config_entry.unique_id == TEST_NEW_API_KEY
     # The update listener reloads the changed entry, exactly once.
     mock_reload.assert_awaited_once_with(config_entry.entry_id)
     assert "should use it for scheduling a reload" not in caplog.text
 
-    # Reauth with the reconfigured key succeeds instead of a unique ID mismatch abort.
     result = await config_entry.start_reauth_flow(hass)
     await hass.async_block_till_done()
     with patch.object(
@@ -424,7 +422,7 @@ async def test_reconfigure_after_failed_setup_reloads(
     mock_aiopurpleair: Mock,
     api: Mock,
 ) -> None:
-    """Reconfigure reloads an entry whose setup failed before the listener."""
+    """Reconfigure reloads an entry whose failed setup left no listener."""
     with patch.object(
         api.sensors, "async_get_sensors", AsyncMock(side_effect=InvalidApiKeyError)
     ):
@@ -459,7 +457,7 @@ async def test_reauth(
     api: Mock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Reauth must keep the same API key - the unique ID is derived from it."""
+    """Reauth shows an error for a rejected key and accepts the current key again."""
     result = await config_entry.start_reauth_flow(hass)
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -722,7 +720,38 @@ async def test_subentry_invalid_read_key(
     assert result.get(CONF_ERRORS) == {CONF_SENSOR_READ_KEY: CONF_INVALID_READ_KEY}
 
 
-async def test_reauth_rejects_different_key(
+async def test_reauth_accepts_new_key(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    mock_aiopurpleair: Mock,
+    api: Mock,
+) -> None:
+    """A new key replaces a revoked one in the reauth flow Home Assistant starts."""
+    with patch.object(
+        api.sensors, "async_get_sensors", AsyncMock(side_effect=InvalidApiKeyError)
+    ):
+        assert not await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+    (flow,) = config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})
+
+    result = await async_configure(
+        hass.config_entries.flow,
+        flow[CONF_FLOW_ID],
+        user_input={CONF_API_KEY: TEST_NEW_API_KEY},
+    )
+    await hass.async_block_till_done()
+    assert result.get(CONF_TYPE) is FlowResultType.ABORT
+    assert result.get(CONF_REASON) == CONF_REAUTH_SUCCESSFUL
+
+    assert config_entry.data[CONF_API_KEY] == TEST_NEW_API_KEY
+    assert config_entry.unique_id == TEST_NEW_API_KEY
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert hass.config_entries.async_entries(DOMAIN) == [config_entry]
+    assert list(config_entry.subentries) == [config_subentry.subentry_id]
+
+
+async def test_reauth_rejects_key_of_other_entry(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     config_subentry: ConfigSubentry,
@@ -730,18 +759,26 @@ async def test_reauth_rejects_different_key(
     mock_aiopurpleair: Mock,
     api: Mock,
 ) -> None:
-    """A reauth with a different API key must abort - identity would change."""
+    """Reauth rejects a key another entry holds and keeps the current one."""
+    MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=TEST_NEW_API_KEY,
+        data={CONF_API_KEY: TEST_NEW_API_KEY},
+        version=config_entry.version,
+    ).add_to_hass(hass)
+
     result = await config_entry.start_reauth_flow(hass)
     await hass.async_block_till_done()
-
     result = await async_configure(
         hass.config_entries.flow,
         result[CONF_FLOW_ID],
         user_input={CONF_API_KEY: TEST_NEW_API_KEY},
     )
     await hass.async_block_till_done()
-    assert result.get(CONF_TYPE) is FlowResultType.ABORT
-    assert result.get(CONF_REASON) == CONF_ALREADY_CONFIGURED
+    assert result.get(CONF_TYPE) is FlowResultType.FORM
+    assert result.get(CONF_ERRORS) == {CONF_API_KEY: CONF_ALREADY_CONFIGURED}
+    assert config_entry.data[CONF_API_KEY] == TEST_API_KEY
+    assert config_entry.unique_id == TEST_API_KEY
 
 
 async def test_duplicate_api_key(
@@ -1356,8 +1393,8 @@ async def test_reconfigure_subentry_add_read_key(
     """
     assert config_subentry.data[CONF_SENSOR_READ_KEY] is None
 
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1399,8 +1436,8 @@ async def test_reconfigure_subentry_after_failed_setup_reloads(
         await hass.async_block_till_done()
     assert not config_entry.update_listeners
 
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1436,8 +1473,8 @@ async def test_reconfigure_subentry_unchanged_reloads(
     api: Mock,
 ) -> None:
     """Resubmitting an unchanged subentry still reloads the parent once."""
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
 
@@ -1485,8 +1522,8 @@ async def test_reconfigure_subentry_clear_read_key(
     """
     assert config_subentry.data[CONF_SENSOR_READ_KEY] == TEST_SENSOR_READ_KEY
 
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1519,8 +1556,8 @@ async def test_reconfigure_subentry_invalid_read_key(
     api: Mock,
 ) -> None:
     """Test that an invalid Read Key surfaces as a per-field error."""
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM
@@ -1565,8 +1602,8 @@ async def test_reconfigure_subentry_api_errors(
     get_sensors_errors: dict[str, str],
 ) -> None:
     """Test that API-side validation errors surface on the reconfigure form."""
-    result = await config_entry.start_subentry_reconfigure_flow(
-        hass, config_subentry.subentry_id
+    result = await start_subentry_reconfigure(
+        hass, config_entry, config_subentry.subentry_id
     )
     await hass.async_block_till_done()
     assert result.get(CONF_TYPE) is FlowResultType.FORM

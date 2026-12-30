@@ -288,10 +288,10 @@ A pull request exercises its own workflow files. No change waits to reach `main`
   `.github/ha-test-versions.json`. The merge-bot's `ha-version-bump/` rule auto-merges it on green. It
   **retests** (a breaking HA release reds the bot PR's CI for a human), it does **not** publish. The
   publisher's weekly schedule is the main-side complement, retesting the shipped `main` against the live
-  matrix.
+  matrix. The tracker's own run fails when `pytest-homeassistant` stops following Home Assistant (D8.3).
 
 This repo has **no codegen** (no generated source) and **no NuGet/Docker** target. A person steps in only
-for a breaking change (a red check) or to dispatch a release.
+for a breaking change (a red check) or a failed tracker run, or to dispatch a release.
 
 ### The single-target release
 
@@ -397,6 +397,9 @@ flowchart TD
         CHK["resolve latest stable + beta HA<br/>from pytest-homeassistant on PyPI"] --> CHC{"matrix changed?"}:::gate
         CHC -- "no" --> CHN(["no PR"]):::stop
         CHC -- "yes" --> CPR["open/refresh PR (App token)<br/>ha-version-bump/matrix -> develop"]
+        CHN --> CHM{"stable HA release without<br/>a test package after 14 days?"}:::gate
+        CPR --> CHM
+        CHM -- "yes" --> CHF(["run fails"]):::stop
     end
     DEP(["Dependabot opens PR<br/>main + develop, any ecosystem"]):::trig --> MB
     CPR --> MB
@@ -624,8 +627,10 @@ Each is a **MUST**, stated as input -> output plus the failure it prevents.
   rolling PR (`ha-version-bump/matrix`) to `develop` rewriting `.github/ha-test-versions.json`; the
   merge-bot's `ha-version-bump/` rule auto-merges it on green. It **retests** (a breaking HA release
   reds the bot PR's CI), it does **not** publish; the publisher's weekly schedule retests the main side.
+  The run's last step fails when a stable HA release newer than the newest stable `pytest-homeassistant` is
+  more than 14 days old. It runs last, so an available bump still opens its PR.
   This repo has a tracker but no codegen. *Prevents a new HA release silently breaking the integration
-  unnoticed.*
+  unnoticed. Prevents the matrix going stale behind green runs when the test package stops publishing.*
 
 ### D9 - Style, static, and dropped workflows (see section 2)
 
@@ -694,7 +699,8 @@ fact behind each applicable guarantee with a `file:line` citation:
 - **D8/D9:** the merge-bot runs on `pull_request_target` with the App token and is keyed on PR number.
   It deletes a merged bot head on `closed` and carries the `ha-version-bump/` rule.
   Dependabot auto-merge covers every tier (semver-major included) and is dual-target.
-  The tracker is daily, App-signed, and opens a single rolling PR to develop. There is no codegen, NuGet/Docker
+  The tracker is daily, App-signed, and opens a single rolling PR to develop.
+  Its last step fails on a non-empty `missing` output. There is no codegen, NuGet/Docker
   task, date-badge, or `PUBLISH_ON_MERGE`. Actions are SHA-pinned except `dotnet/nbgv@master`.
   Names, shells, and conditionals follow section 2.
 
