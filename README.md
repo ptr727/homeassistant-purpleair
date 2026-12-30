@@ -140,7 +140,7 @@ Version 2.0 has a new integration domain, so it does not take over a version 1.0
 1. Install version 2.0, then add your API key and sensors.
 1. Check that your automations and dashboards still find their entities. Most default entity IDs stay the same.
 
-The built-in integration can fail to load after the move, because replacing the library of version 1.0 removes files it needs. Updating Home Assistant, or recreating its container, restores them.
+The built-in integration can fail to load after the move, because replacing the library of version 1.0 removes files it needs. On Home Assistant OS or a container, update Home Assistant or recreate its container to restore them. In a Python virtual environment, run `pip install --force-reinstall --no-deps aiopurpleair==2025.8.1` in it, then restart Home Assistant.
 
 <!-- ha-marketplace:exclude-end -->
 
@@ -283,6 +283,7 @@ The breakpoint table and lookup live in `pm25_aqi` in [`sensor.py`][sensor], and
 
 Entities become **unavailable** when any of:
 
+- the request to PurpleAir fails, which the Home Assistant log reports with the error
 - PurpleAir's response leaves the sensor out, such as a sensor made private with no Read Key entered
 - both PM channels report and the sensor's `confidence` score is below 50 % (the channels disagree too much to trust the average)
 - `channel_state` reports **No PM** (no PM sensor detected at all)
@@ -292,7 +293,7 @@ A sensor with one working channel has no second channel to compare, so its `conf
 
 Every entity of the sensor goes unavailable together, **Confidence**, **Channel state**, and **Last seen** included. Their history shows the last values before that.
 
-Each entity logs the change once at `INFO`, with the reason, under the `custom_components.ptr727_purpleair` logger. Home Assistant does not show `INFO` messages by default. A sensor can already be unavailable when you look. Then select **Enable debug logging** in the integration's three-dot menu, reload the entry, and wait for the next refresh.
+Each entity logs the change once at `INFO` under the `custom_components.ptr727_purpleair` logger. For every cause but a failed request, that message gives the reason. Home Assistant does not show `INFO` messages by default. A sensor can already be unavailable when you look. Then select **Enable debug logging** in the integration's three-dot menu, reload the entry, and wait for the next refresh.
 
 ### API Points and Field Selection
 
