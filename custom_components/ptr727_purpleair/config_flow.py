@@ -322,7 +322,6 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
             )
 
         await self.async_set_unique_id(self._flow_data[CONF_API_KEY])
-        self._abort_if_unique_id_mismatch(reason=CONF_ALREADY_CONFIGURED)
 
         return self._async_update_api_key_and_abort(
             reauth_entry, reason=CONF_REAUTH_SUCCESSFUL
