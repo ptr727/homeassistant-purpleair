@@ -148,7 +148,7 @@ Version 1.0 stops loading once Home Assistant installs version 2.0 of the Purple
 1. If the Marketplace still lists version 1.0 as installed, uninstall it. Delete `<config>/custom_components/purpleair/` if it is still there. If you removed anything in this step, restart Home Assistant.
 1. Install version 2.0, then add your API key and sensors.
 1. Set your names, areas, entity IDs, and enabled entities again. An entity with the same entity ID as before continues its history.
-1. Check that your automations and dashboards still find their entities. Most default entity IDs stay the same. Those of the organization and VOC sensors can change if version 1.0 took over your settings from the built-in integration.
+1. Check that your automations and dashboards still find their entities. Most default entity IDs stay the same. Those of the organization and VOC sensors can change if version 1.0 took over your settings from the built-in integration. Those of the organization sensors also change if the title of your version 1.0 entry was an email address.
 
 The built-in integration can fail to load after the move, because replacing the library of version 1.0 removes files it needs. On Home Assistant OS or a container, update Home Assistant or recreate its container to restore them. In a Python virtual environment, run `pip install --force-reinstall --no-deps aiopurpleair==2025.8.1` in it, then restart Home Assistant.
 
