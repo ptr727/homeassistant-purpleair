@@ -54,7 +54,7 @@ Releases ship on demand.
 
 **Version 2.0**:
 
-- **Breaking**: the integration has a new domain, so an existing install has to be removed and added again. See [Move From Version 1.0](#move-from-version-10).
+- **Breaking**: the integration has a new domain, so an existing install has to be removed and added again. The Installation section gives the steps.
 - **Breaking**: settings are not imported from the built-in integration.
 - **Breaking**: Home Assistant 2026.11 is the minimum version.
 - Runs beside the built-in PurpleAir integration.

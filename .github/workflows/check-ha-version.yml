@@ -7,6 +7,7 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch:
 
+# GOVERNANCE.md "Workflow YAML Conventions" Concurrency exception (5).
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: true
@@ -18,9 +19,6 @@ jobs:
   check:
     name: Check pytest-homeassistant for newer HA version job
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
 
     steps:
       - name: Generate GitHub App token step
