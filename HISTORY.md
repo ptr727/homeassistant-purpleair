@@ -18,6 +18,7 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
   - Requires `ptr727-aiopurpleair` 2.0, whose import package is `ptr727_aiopurpleair`. Version 1.0 of the library used the same folder as the `aiopurpleair` library of the built-in integration, so only one of them could work.
   - The logger is `custom_components.ptr727_purpleair`, and the release file is `ptr727_purpleair.zip`. Update any `logger:` setting that names the old one.
   - The setup forms hide the API key and the sensor read keys.
+  - Fixed an email address becoming the entry title, and so part of the entity IDs of the organization sensors. PurpleAir can return one as the organization name. If your entry has one, rename the entry and those entity IDs.
   - Fixed re-authentication refusing a new API key. A key that replaces a revoked one is now accepted, and the sensors are kept.
   - Fixed clearing a sensor read key. Leaving the field blank kept the old key.
   - Fixed a sensor added right after another one staying unavailable for up to 5 minutes. A sensor or setting changed while the integration loads now takes effect at once.

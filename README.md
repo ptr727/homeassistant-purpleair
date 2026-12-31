@@ -182,7 +182,7 @@ Each sensor is added as a **subentry** under the integration. Two methods:
 
 ### Account-Level Diagnostics
 
-In addition to the per-sensor subentries, the integration registers one **organization** device per config entry. It is named `<entry-title> organization`. The entry title is the name of your PurpleAir organization, or "PurpleAir" when that name is not available. The organization name can be an email address, which then also appears in the entity IDs of this device. To remove it, rename the entry and then those entity IDs. It surfaces account-level information shared by all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & services -> PurpleAir (custom)** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label is intentional. The organization endpoint covers an API key rather than a sensor, so the device has no subentry parent. The device also keeps entity IDs and names from colliding when you configure more than one API key.
+In addition to the per-sensor subentries, the integration registers one **organization** device per config entry. It is named `<entry-title> organization`. The entry title is the name of your PurpleAir organization, or "PurpleAir" when that name is not available or is an email address. It surfaces account-level information shared by all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & services -> PurpleAir (custom)** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label is intentional. The organization endpoint covers an API key rather than a sensor, so the device has no subentry parent. The device also keeps entity IDs and names from colliding when you configure more than one API key.
 
 ## Entities
 
@@ -344,6 +344,8 @@ The integration tracks remaining points and consumption rate via the [Account-Le
 - **Buy more points** at the [PurpleAir Developer dashboard][purpleair-projects-link].
 - **Use a per-sensor Read Key** for sensors you own. Queries to your own sensors with their Read Key cost zero points. For new sensors, enter the Read Key when adding (see [3. Add Sensors][add-sensors]). For a sensor that doesn't have a Read Key yet, see [Switch an Existing Sensor to a Read Key][switch-sensor-to-read-key].
 
+PurpleAir reports a balance below zero for some older accounts that it does not bill, see [PurpleAir community: negative remaining points][negative-points-link]. The balance then keeps falling and the warning stays, even when you use Read Keys. Open the repair issue and select **Ignore** as long as your sensors keep updating.
+
 A separate **PurpleAir API points are exhausted** repair issue fires (severity error) if the account runs out of points entirely; it clears automatically on the next successful refresh after points are restored.
 
 ## Read Keys
@@ -372,7 +374,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 | Adding a sensor says the read key does not match | Check the Read Key in the registration email for that sensor |
 | Adding a sensor says it was not found, or shows an unexpected error | Check the sensor index, and the Read Key of a private sensor. The Home Assistant log may name the error |
 | Home Assistant asks you to re-authenticate | PurpleAir rejected the API key. Enter a valid one |
-| A repair issue says points are running low or are exhausted | Buy points, or use Read Keys for your own sensors. See [API Points and Field Selection][api-points-and-field-selection] |
+| A repair issue says points are running low or are exhausted | Buy points, or use Read Keys for your own sensors. If the balance is below zero and your sensors keep updating, ignore the issue. See [API Points and Field Selection][api-points-and-field-selection] |
 | All entities of one sensor are unavailable | PurpleAir's response leaves the sensor out, such as a private sensor with no Read Key. See [Availability Signals][availability-signals] |
 | Most entities of one sensor are unavailable | Check **Confidence**, **Channel state**, and **Last seen**. See [Availability Signals][availability-signals] |
 | All sensors are unavailable | PurpleAir could not be reached, or it rejected the request. The Home Assistant log names the error |
@@ -540,6 +542,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
 [marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration
 [mypy-link]: https://mypy-lang.org/
+[negative-points-link]: https://community.purpleair.com/t/meaing-of-negative-remaining-points/8743
 [nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
 [paths-filter-link]: https://github.com/dorny/paths-filter
 [pre-commit-link]: https://pre-commit.com/
