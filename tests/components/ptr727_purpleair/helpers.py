@@ -6,14 +6,14 @@ from typing import Any, cast
 from aiohttp import web
 from aiohttp.test_utils import TestClient
 import pytest
-from pytest_homeassistant.common import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant.common ships no types
+from pytest_homeassistant.common import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant.common has no py.typed marker
     MockConfigEntry,
     async_fire_time_changed,
     load_fixture,
     snapshot_platform,
 )
-from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType]  # pytest_homeassistant.components.diagnostics ships no types, and this helper takes a bare TestClient
-from pytest_homeassistant.syrupy import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant.syrupy ships no types
+from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType]  # pytest_homeassistant.components.diagnostics has no py.typed marker, and this helper takes a bare TestClient
+from pytest_homeassistant.syrupy import (  # pyright: ignore[reportMissingTypeStubs]  # pytest_homeassistant.syrupy has no py.typed marker
     HomeAssistantSnapshotExtension,
     HomeAssistantSnapshotSerializer,
 )

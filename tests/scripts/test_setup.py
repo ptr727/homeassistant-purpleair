@@ -238,6 +238,48 @@ def test_command_exiting_64_is_not_reported_as_a_refusal(
     assert result.returncode == 1
 
 
+def _develop_checkout(tmp_path: Path, init_config: str) -> Path:
+    """Copy develop beside an empty .venv and the given scripts/init-config."""
+    checkout = _copy_script(tmp_path, "develop")
+    (checkout / ".venv" / "bin").mkdir(parents=True)
+    (checkout / ".venv" / "bin" / "activate").touch()
+    stub = checkout / "scripts" / "init-config"
+    stub.write_text(init_config)
+    stub.chmod(0o755)
+    return checkout
+
+
+def test_develop_step_exiting_64_is_not_reported_as_a_refusal(tmp_path: Path) -> None:
+    """A failed step's own 64 becomes 1, and Home Assistant does not start."""
+    checkout = _develop_checkout(tmp_path, "#!/bin/sh\nexit 64\n")
+
+    result = _run(checkout / "scripts" / "develop", env=_stub_env(tmp_path, {}))
+
+    assert result.returncode == 1
+    assert not (tmp_path / "calls.log").exists()
+
+
+def test_develop_becomes_home_assistant(tmp_path: Path) -> None:
+    """Home Assistant takes over the script's own process, so a signal reaches it directly."""
+    checkout = _develop_checkout(tmp_path, "#!/bin/sh\nexit 0\n")
+    process = subprocess.Popen(
+        ["bash", str(checkout / "scripts" / "develop")],
+        cwd=_outside(tmp_path),
+        env=_stub_env(tmp_path, {"hass": '#!/bin/sh\necho "$$ $*"\n'}),
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        stdout, _ = process.communicate(timeout=30)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+    assert process.returncode == 0
+    assert stdout == f"{process.pid} --config {checkout}/config --debug --skip-pip\n"
+
+
 def test_init_config_seeds_the_config_and_leaves_no_staged_file(tmp_path: Path) -> None:
     """A full run leaves only the finished configuration."""
     checkout = _copy_script(tmp_path, "init-config")
