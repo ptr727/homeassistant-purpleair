@@ -421,7 +421,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [GitHub Actions][github-actions-link]: CI and automation runner.
 - [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
 - [GitHub Dependabot][github-dependabot-link]: Dependency update bot.
-- [HACS][hacs-xyz-link]: Community store for Home Assistant custom integrations, built into Home Assistant as the Marketplace.
+- [HACS][hacs-xyz-link]: Community store for Home Assistant custom integrations.
 - [hassfest][hassfest-link]: Home Assistant integration validator.
 - [Home Assistant][home-assistant-link]: Home automation platform.
 - [jq][jq-link]: JSON processor.
@@ -486,10 +486,8 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 [actions-link]: https://github.com/ptr727/homeassistant-purpleair/actions
 [commits-link]: https://github.com/ptr727/homeassistant-purpleair/commits/main
-[configflow-link]: https://my.home-assistant.io/redirect/config_flow_start/?domain=ptr727_purpleair
 [github-link]: https://github.com/ptr727/homeassistant-purpleair
 [issues-link]: https://github.com/ptr727/homeassistant-purpleair/issues
-[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration
 [releases-link]: https://github.com/ptr727/homeassistant-purpleair/releases
 
 <!-- Repo -->
@@ -514,6 +512,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [airnow-aqi-link]: https://www.airnow.gov/aqi/aqi-basics/
 [codecov-link]: https://about.codecov.io/
 [coderabbit-link]: https://www.coderabbit.ai/
+[configflow-link]: https://my.home-assistant.io/redirect/config_flow_start/?domain=ptr727_purpleair
 [coverage-link]: https://app.codecov.io/gh/ptr727/homeassistant-purpleair
 [create-pull-request-link]: https://github.com/marketplace/actions/create-pull-request
 [cspell-link]: https://cspell.org
@@ -533,6 +532,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [home-assistant-link]: https://www.home-assistant.io/
 [jq-link]: https://jqlang.org/
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
+[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration
 [mypy-link]: https://mypy-lang.org/
 [nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
 [paths-filter-link]: https://github.com/dorny/paths-filter
