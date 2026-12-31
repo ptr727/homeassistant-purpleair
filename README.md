@@ -18,7 +18,6 @@ Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This
 | | This integration | Built-in integration |
 | --- | --- | --- |
 | **Private sensors** | Supported, with a Read Key for each sensor | Not supported |
-| **Your own sensors** | Free to query with their Read Key | Use API points |
 | **Adding a sensor** | Map search, or sensor index | Map search |
 | **Data requested** | Only what enabled entities need, with device details once a day | Every field on every refresh |
 | **Unavailable when** | The request fails or leaves the sensor out, the sensor stops reporting or has no PM data, or its two channels disagree. The sensor health entities need only a successful request that returns the sensor | The request fails |
@@ -104,17 +103,18 @@ The integration creates a device for each PurpleAir sensor you add, and one for 
 
 It follows the platinum tier of the [Home Assistant quality scale][qualityscale-rules-link]. Home Assistant rates only its built-in integrations, so this rating is our own. See [`quality_scale.yaml`][qualityscale].
 
-**Why private sensor support matters**:
+**Why private sensor support matters**: PurpleAir returns the data of a private sensor only with its **Read Key**. The key comes by email during sensor registration.
 
 **PurpleAir uses a points for data access model**, see [PurpleAir Community: API Pricing][purpleair-api-pricing-link] for details. New accounts start with enough points to run for about a month using this integration, before more points may need to be purchased.
 
-**Sensor owners can access data for their own sensors free of charge**, see [PurpleAir community: API points for sensor owners][free-points-link]. To run this integration long-term at no cost for your own sensors, use the **Read Key** that was provided via email during sensor registration.
+**Your own sensors use points too**, even when you enter their Read Key. Sensor owners can ask PurpleAir for free points, see [PurpleAir community: API points for sensor owners][free-points-link].
 
 ## Requirements
 
 - Home Assistant 2026.11 or later.
 - A PurpleAir account with an API key. See [1. Get a PurpleAir API Key][get-api-key].
-- API points, or the Read Key of each sensor you own. A sensor queried with its own Read Key costs no points.
+- API points. New accounts start with some.
+- The Read Key of each private sensor you add.
 - An internet connection, since the readings come from the PurpleAir cloud.
 
 <!-- ha-marketplace:exclude-start -->
@@ -160,7 +160,7 @@ The built-in integration can fail to load after the move, because replacing the 
 
 - Create a free account at the [PurpleAir Developer Portal][purpleair-developer-link].
 - On the [API Keys page][purpleair-keys-link] create an API key.
-- On the [Projects page][purpleair-projects-link] buy points as required (not required for using your own sensors).
+- On the [Projects page][purpleair-projects-link] buy points as required. Sensor owners can ask PurpleAir for free points, see [PurpleAir community: API points for sensor owners][free-points-link].
 - Return to the keys page and copy the API key (it looks like a GUID).
 
 ### 2. Add the Integration in Home Assistant
@@ -177,8 +177,7 @@ Each sensor is added as a **subentry** under the integration. Two methods:
 
 - **Map search.** Pick from public sensors near a latitude/longitude/radius.
 - **Manual entry.** Enter the sensor **Index** plus optional **Read Key**.
-  - The Read Key is **required for private sensors** that are not shown on the public sensor map.
-  - The Read Key is **required for no cost API usage** of your own sensors (the Read Key is sent via email during sensor registration). Refer to [PurpleAir community: API points for sensor owners][free-points-link].
+  - The Read Key is **required for private sensors** that are not shown on the public sensor map. PurpleAir sends it by email during sensor registration.
 
 ### Account-Level Diagnostics
 
@@ -335,16 +334,14 @@ Reloading the config entry (**Settings -> Devices & services -> PurpleAir (custo
 
 The savings here come from the static-cache split alone. A second saving comes from **not** fetching fields for disabled entities: the integration declares 32 unique fields across all entities, but a default install only fetches 16 of them. Enabling every optional entity (PM particle counts, RSSI, uptime, ALT, six rolling averages, diagnostics) raises the per-refresh set to 26 fields; disabling a sensor you aren't using immediately drops its fields out of the next refresh.
 
-A sensor that stops reporting still uses points, unless it is queried with its own Read Key. Remove the sensor to stop that.
-
-Free points are available for sensor owners who use their own sensor's Read Key; see [API points for sensor owners][free-points-link].
+A sensor that stops reporting still uses points. Remove the sensor to stop that.
 
 The integration tracks remaining points and consumption rate via the [Account-Level Diagnostics][account-level-diagnostics]. It raises a **PurpleAir API points are running low** repair issue when fewer than seven days of points remain at the current consumption rate. New small accounts can hit the threshold soon after install while the consumption rate stabilizes, which is expected. Two ways to clear the warning:
 
 - **Buy more points** at the [PurpleAir Developer dashboard][purpleair-projects-link].
-- **Use a per-sensor Read Key** for sensors you own. Queries to your own sensors with their Read Key cost zero points. For new sensors, enter the Read Key when adding (see [3. Add Sensors][add-sensors]). For a sensor that doesn't have a Read Key yet, see [Switch an Existing Sensor to a Read Key][switch-sensor-to-read-key].
+- **Ask PurpleAir for free points** if you own a sensor, see [PurpleAir community: API points for sensor owners][free-points-link].
 
-PurpleAir reports a balance below zero for some older accounts that it does not bill, see [PurpleAir community: negative remaining points][negative-points-link]. The balance then keeps falling and the warning stays, even when you use Read Keys. Open the repair issue and select **Ignore** as long as your sensors keep updating.
+PurpleAir reports a balance below zero for some older accounts that it does not bill, see [PurpleAir community: negative remaining points][negative-points-link]. The balance then keeps falling and the warning stays. Open the repair issue and select **Ignore** as long as your sensors keep updating.
 
 A separate **PurpleAir API points are exhausted** repair issue fires (severity error) if the account runs out of points entirely; it clears automatically on the next successful refresh after points are restored.
 
@@ -352,7 +349,7 @@ A separate **PurpleAir API points are exhausted** repair issue fires (severity e
 
 ### Switch an Existing Sensor to a Read Key
 
-If you own a sensor, switching it to use a per-sensor Read Key makes its API queries free. See [PurpleAir community: API points for sensor owners][free-points-link]. This is the recommended remediation when the [low-points repair issue][api-points-and-field-selection] fires on a small account.
+Do this when a sensor you already added becomes private. PurpleAir returns the data of a private sensor only with its Read Key.
 
 In **Settings -> Devices & services -> PurpleAir (custom)**, open the three-dot menu next to the sensor and select **Configure**. Then enter the sensor's Read Key. The integration validates the key against PurpleAir before saving and reloads on success. Only the sensor's API authentication changes, so history, entity IDs, and devices are preserved. The same flow can clear an existing Read Key by leaving the field blank, or replace one that's been rotated.
 
@@ -374,7 +371,7 @@ The Read Key can also be added at sensor-add time for new sensors. See [3. Add S
 | Adding a sensor says the read key does not match | Check the Read Key in the registration email for that sensor |
 | Adding a sensor says it was not found, or shows an unexpected error | Check the sensor index, and the Read Key of a private sensor. The Home Assistant log may name the error |
 | Home Assistant asks you to re-authenticate | PurpleAir rejected the API key. Enter a valid one |
-| A repair issue says points are running low or are exhausted | Buy points, or use Read Keys for your own sensors. If the balance is below zero and your sensors keep updating, ignore the issue. See [API Points and Field Selection][api-points-and-field-selection] |
+| A repair issue says points are running low or are exhausted | Buy points, or ask PurpleAir for free points if you own a sensor. If the balance is below zero and your sensors keep updating, ignore the issue. See [API Points and Field Selection][api-points-and-field-selection] |
 | All entities of one sensor are unavailable | PurpleAir's response leaves the sensor out, such as a private sensor with no Read Key. See [Availability Signals][availability-signals] |
 | Most entities of one sensor are unavailable | Check **Confidence**, **Channel state**, and **Last seen**. See [Availability Signals][availability-signals] |
 | All sensors are unavailable | PurpleAir could not be reached, or it rejected the request. The Home Assistant log names the error |
@@ -473,7 +470,6 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 [epa-corrected-pm25]: #epa-corrected-pm25-pm25-epa-mass-concentration
 [get-api-key]: #1-get-a-purpleair-api-key
 [internal-temperature]: #internal-temperature-and-humidity
-[switch-sensor-to-read-key]: #switch-an-existing-sensor-to-a-read-key
 [us-aqi]: #us-aqi-from-24-hour-pm25-pm25-air-quality-index
 [voc]: #volatile-organic-compounds
 

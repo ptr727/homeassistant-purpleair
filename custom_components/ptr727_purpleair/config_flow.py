@@ -746,8 +746,8 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Reconfigure an existing subentry's Read Key.
 
-        Common case: a sensor added without a Read Key needs one for free
-        queries on the user's own sensor.
+        Common case: a sensor added without a Read Key needs one after it
+        becomes private.
         """
         subentry = self._get_reconfigure_subentry()
         entry = self._get_entry()
