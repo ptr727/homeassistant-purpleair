@@ -137,14 +137,18 @@ Copy `custom_components/ptr727_purpleair/` into your Home Assistant `<config>/cu
 
 ### Move From Version 1.0
 
-Version 2.0 has a new integration domain, so it does not take over a version 1.0 install.
+Version 2.0 has a new integration domain, so it does not take over a version 1.0 install. The Marketplace refuses to update version 1.0 to it, so follow these steps instead.
+
+Version 1.0 stops loading once Home Assistant installs version 2.0 of the PurpleAir library. That happens when you update Home Assistant on Home Assistant OS or in a container. Every entity of version 1.0 is then unavailable until you move.
 
 1. Save your PurpleAir API key and the Read Key of each sensor.
-1. If version 1.0 does not load, delete `<config>/custom_components/purpleair/` and restart Home Assistant.
-1. Delete each PurpleAir entry in **Settings -> Devices & services**, uninstall version 1.0, and restart Home Assistant. If an entry cannot be deleted, repair the built-in integration as described below, then try again.
-1. Check that `<config>/custom_components/purpleair/` is gone.
+1. Write down what you changed on the PurpleAir devices and entities: names, areas, entity IDs, and which entities you enabled or disabled. Deleting the entry removes these changes.
+1. If version 1.0 does not load, delete `<config>/custom_components/purpleair/` and restart Home Assistant before you delete the entry. Otherwise its devices and entities stay behind.
+1. Delete each PurpleAir entry in **Settings -> Devices & services**. If the log has an import error for `purpleair`, first repair the built-in integration as described below.
+1. If the Marketplace still lists version 1.0 as installed, uninstall it. Delete `<config>/custom_components/purpleair/` if it is still there. If you removed anything in this step, restart Home Assistant.
 1. Install version 2.0, then add your API key and sensors.
-1. Check that your automations and dashboards still find their entities. Most default entity IDs stay the same.
+1. Set your names, areas, entity IDs, and enabled entities again. An entity with the same entity ID as before continues its history.
+1. Check that your automations and dashboards still find their entities. Most default entity IDs stay the same. Those of the organization and VOC sensors can change if version 1.0 took over your settings from the built-in integration.
 
 The built-in integration can fail to load after the move, because replacing the library of version 1.0 removes files it needs. On Home Assistant OS or a container, update Home Assistant or recreate its container to restore them. In a Python virtual environment, run `pip install --force-reinstall --no-deps aiopurpleair==2025.8.1` in it, then restart Home Assistant.
 
@@ -178,7 +182,7 @@ Each sensor is added as a **subentry** under the integration. Two methods:
 
 ### Account-Level Diagnostics
 
-In addition to the per-sensor subentries, the integration registers one **organization** device per config entry. It is named `<entry-title> organization`, such as "PurpleAir organization" for the default title. It surfaces account-level information shared by all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & services -> PurpleAir (custom)** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label is intentional. The organization endpoint covers an API key rather than a sensor, so the device has no subentry parent. The device also keeps entity IDs and names from colliding when you configure more than one API key.
+In addition to the per-sensor subentries, the integration registers one **organization** device per config entry. It is named `<entry-title> organization`. The entry title is the name of your PurpleAir organization, or "PurpleAir" when that name is not available. The organization name can be an email address, which then also appears in the entity IDs of this device. To remove it, rename the entry and then those entity IDs. It surfaces account-level information shared by all sensors under the same API key. It backs the **Remaining points** and **Consumption rate** diagnostic sensors (both enabled by default), plus the points-related repair issues. In **Settings -> Devices & services -> PurpleAir (custom)** this device appears under HA's "Devices that don't belong to a sub-entry" heading. That label is intentional. The organization endpoint covers an API key rather than a sensor, so the device has no subentry parent. The device also keeps entity IDs and names from colliding when you configure more than one API key.
 
 ## Entities
 

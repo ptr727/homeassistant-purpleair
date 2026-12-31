@@ -8,7 +8,7 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
   - **Breaking**: the integration domain is `ptr727_purpleair` instead of `purpleair`. The community store accepts only domains that Home Assistant itself does not use.
     - Version 2.0 does not take over a version 1.0 install. Remove version 1.0, then add your API key and sensors again, see [Move From Version 1.0](./README.md#move-from-version-10).
     - Version 1.0 does not load with version 2.0 of the library. A new install of version 1.0 gets that library, and so does Home Assistant OS or a container when you update Home Assistant Core. The move steps cover that case.
-    - Most default entity IDs stay the same, so automations and dashboards that use them keep working. Custom entity IDs, names, and areas have to be set again.
+    - Most default entity IDs stay the same, so automations and dashboards that use them keep working. Custom entity IDs, names, areas, and enabled or disabled entities have to be set again. An entity with the same entity ID as before continues its history.
     - Check the entity IDs of the organization and VOC sensors if version 1.0 took over your settings from the built-in integration. Those can change.
     - The built-in integration can fail to load after the move, because replacing version 1.0 of the library removes files it needs. The README says how to repair it.
   - **Breaking**: settings are not imported from the built-in integration. Version 1.0 took over its entry, and version 2.0 never reads or changes its entries, devices, or entities.
