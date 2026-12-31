@@ -27,12 +27,13 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
   - A sensor's name, model, and firmware version on its device page now update within a day instead of only after a restart or reload.
   - **Confidence**, **Channel state**, **Channel flags**, and **Last seen** stay available while PurpleAir returns the sensor, so they show why other entities are unavailable.
   - An unavailable entity now logs again when the sensor gives a new reason. An entity that a failed request makes unavailable now names the request as the reason.
+  - The README no longer says that a sensor's Read Key makes its queries free. PurpleAir says that your own sensors use points too, and that sensor owners can ask it for free points.
   - The README covers requirements, every entity, known limitations, troubleshooting, and removal.
 
 - **Version 1.0**:
   - Requires Home Assistant 2026.10.0 or newer.
   - New services use the PurpleAir organization name as their service title (e.g. *Acme Corp* instead of *PurpleAir* / *PurpleAir (1)*) so multi-key installs stay legible at a glance. Falls back to the numbered default when the organization lookup is unavailable.
-  - Private sensor support via per-sensor read keys (free API points when querying your own sensors).
+  - Private sensor support via per-sensor read keys.
   - Subentry layout, with one subentry per sensor. Entries from the built-in integration are imported automatically, preserving entity IDs, devices, and long-term-statistics history.
   - Cost-aware field selection - only fields backing enabled entities are requested, and static device-info fields are fetched once per day. Roughly 37 % fewer field-fetches per day than a naive implementation for a default install.
   - Quality-aware availability - entities go unavailable on `channel_state == 0` ("No PM"), a stale `last_seen`, or `confidence < 50` when both PM channels are reporting (single-channel sensors aren't gated on confidence because there's no second channel to cross-check).
