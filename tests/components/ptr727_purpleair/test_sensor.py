@@ -849,8 +849,10 @@ async def test_unavailable_entity_logs_a_new_cause_once(
         for state in hass.states.async_all("sensor")
         if state.entity_id.startswith("sensor.test_sensor_")
     ]
-    # Three of the health entities are on by default.
-    ordinary = len(entities) - 3
+    enabled = {state.entity_id for state in entities}
+    health = sum(f"sensor.test_sensor_{key}" in enabled for key in HEALTH_KEYS)
+    assert health
+    ordinary = len(entities) - health
 
     assert await _reasons(down) == {"the request to PurpleAir failed": len(entities)}
     assert await _reasons(missing) == {"not present in API response": len(entities)}
@@ -858,7 +860,7 @@ async def test_unavailable_entity_logs_a_new_cause_once(
     # A new value of the same cause is not news.
     assert not await _reasons(_confidence(20))
     # Only the health entities were available, so only they log the failed request.
-    assert await _reasons(down) == {"the request to PurpleAir failed": 3}
+    assert await _reasons(down) == {"the request to PurpleAir failed": health}
     assert not await _reasons(_confidence(30))
 
 
