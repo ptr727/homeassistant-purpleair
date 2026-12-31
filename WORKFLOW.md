@@ -83,10 +83,13 @@ publishes exactly its own trigger ref. Dependabot pull requests merge themselves
 
 - **Contract, not implementation.** Conform to the *outcomes* in section 4 and the *architecture* in section
   3. Job names and file layout may vary; the input/output behavior may not.
-- **"Operational" - the one definition.** The repo is **operational** when every applicable section-4
-  guarantee holds, every applicable section-5B scenario's observed output equals its expected output
-  (corroborated by a 5C live probe where a live signal exists), and the section-6 configuration is in place.
-  Anything else is **not operational**.
+- **"Conformant", the one definition.** The repo is **conformant** when each of these holds:
+  - Every applicable section-4 guarantee holds.
+  - Every applicable section-5B scenario's observed output equals its expected output. A 5C live probe
+    corroborates it where a live signal exists.
+  - The section-6 configuration is in place.
+
+  Anything else is **not conformant**.
 - **Defect vs N/A.** An item is **N/A** only when this repo has no such concern. A NuGet/Docker publish is
   one, since this repo ships a HACS zip. A construct
   required by an applicable guarantee but absent is a **defect**.
@@ -750,16 +753,16 @@ to verify, which is a noted manual item.
 
 ### Assessment
 
-Operational when every applicable 5A item passes, every applicable 5B scenario matches (corroborated by 5C
-where a live signal exists), and 5D configuration is in place. Procedure: **Audit** (5A + 5D) -> **Trace**
+The repo is conformant when every applicable 5A item passes, every applicable 5B scenario matches, and the
+5D configuration is in place. A 5C probe corroborates 5B where a live signal exists. Procedure: **Audit** (5A + 5D) -> **Trace**
 (5B) -> **Probe** (5C, without publishing) -> **Verdict** with the failing guarantee(s) and the triggering
 input for each.
 
 ## 6. Repository configuration
 
 The workflows depend on configuration outside the YAML: secrets, branch rulesets, and repository settings.
-A misconfiguration surfaces only as a failed run, so the configuration is part of "operational" (D10; audit
-5D).
+A misconfiguration surfaces only as a failed run, so the configuration is part of "conformant" (D10, audited
+by 5D).
 
 **Secrets.**
 
