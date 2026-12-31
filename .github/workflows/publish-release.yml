@@ -13,10 +13,8 @@ on:
   schedule:
     - cron: '0 2 * * MON'
 
-# Ref-scoped, per WORKFLOW.md D7.1: a main and a develop dispatch build different tags and branch-scoped artifacts, so they need not wait on each other.
-# GitHub keeps one pending run per group and a newer one replaces it.
-# The retest-only schedule therefore gets a per-run group and never replaces a pending dispatch.
-# Queue instead of cancel: cancelling a publish mid-flight can leave a half-created GitHub release.
+# GOVERNANCE.md "Workflow YAML Conventions" Concurrency exception (2).
+# A main and a develop dispatch build different tags and branch-scoped artifacts, so they need not wait on each other.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
