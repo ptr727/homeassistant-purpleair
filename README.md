@@ -5,6 +5,12 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
 It reads [PurpleAir][purpleair-link] sensors through the PurpleAir API and needs a PurpleAir API key.
 It installs through the Home Assistant Marketplace.
 
+<!-- ha-marketplace:exclude-start -->
+
+[![Open this integration in the Marketplace][marketplace-shield]][marketplace-link]
+
+<!-- ha-marketplace:exclude-end -->
+
 ## Differences From the Built-in Integration <!-- omit from toc -->
 
 Home Assistant includes its own [PurpleAir integration][ha-purpleair-link]. This one is separate, and the two can run side by side. Both give the same basic readings at the same refresh interval. This one never reads the other's settings, so it needs its own API key and sensors. This table compares it with the one in Home Assistant 2026.12:
@@ -119,12 +125,11 @@ It follows the platinum tier of the [Home Assistant quality scale][qualityscale-
 
 The Marketplace is built into Home Assistant 2026.11 and later, where it replaced HACS.
 
-1. Open this repository in the Marketplace with the button below. Or open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-purpleair`.
-   The Marketplace asks you to connect a GitHub account first if you have not.
-1. Install **PurpleAir (custom)** and restart Home Assistant.
+1. Open **Settings -> Marketplace** and search for **PurpleAir (custom)**. Or open it with the button below.
+1. Install it. Restart Home Assistant if **Settings -> System -> Repairs** asks for it.
 1. Add your API key and sensors as [Configuration][configuration] describes.
 
-[![Open this repository in the Marketplace][marketplace-shield]][marketplace-link]
+[![Open this integration in the Marketplace][marketplace-shield]][marketplace-link]
 
 ### Install Manually
 
@@ -156,7 +161,9 @@ The built-in integration can fail to load after the move, because replacing the 
 
 ### 2. Add the Integration in Home Assistant
 
-Open **Settings -> Devices & services -> Add Integration**, select **PurpleAir (custom)**, and paste your API key.
+Open **Settings -> Devices & services -> Add Integration** and select **PurpleAir (custom)**, or use the button below. Then paste your API key.
+
+[![Add the integration to Home Assistant][configflow-shield]][configflow-link]
 
 The entry has one option, **Show sensor location on map**, which is off by default. It adds each sensor's latitude and longitude to its entities.
 
@@ -465,6 +472,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 <!-- Shields -->
 
 [buildstatus-shield]: https://img.shields.io/github/actions/workflow/status/ptr727/homeassistant-purpleair/publish-release.yml?event=schedule&logo=github&label=Build%20Status
+[configflow-shield]: https://my.home-assistant.io/badges/config_flow_start.svg
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-purpleair?logo=codecov&label=Coverage
 [haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5?logo=homeassistant
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-purpleair?logo=github&label=Last%20Commit
@@ -478,6 +486,7 @@ Licensed under the [Apache 2.0 License][license] and [NOTICE][notice]\
 
 [actions-link]: https://github.com/ptr727/homeassistant-purpleair/actions
 [commits-link]: https://github.com/ptr727/homeassistant-purpleair/commits/main
+[configflow-link]: https://my.home-assistant.io/redirect/config_flow_start/?domain=ptr727_purpleair
 [github-link]: https://github.com/ptr727/homeassistant-purpleair
 [issues-link]: https://github.com/ptr727/homeassistant-purpleair/issues
 [marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-purpleair&category=integration

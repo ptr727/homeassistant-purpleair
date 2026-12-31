@@ -12,6 +12,7 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
     - Check the entity IDs of the organization and VOC sensors if version 1.0 took over your settings from the built-in integration. Those can change.
     - The built-in integration can fail to load after the move, because replacing version 1.0 of the library removes files it needs. The README says how to repair it.
   - **Breaking**: settings are not imported from the built-in integration. Version 1.0 took over its entry, and version 2.0 never reads or changes its entries, devices, or entities.
+  - Listed in the Home Assistant Marketplace. Search for **PurpleAir (custom)** there to install it.
   - Runs beside Home Assistant's built-in PurpleAir integration. Version 1.0 replaced it. The [README](./README.md) compares the two.
   - **Breaking**: Home Assistant 2026.11 is the minimum version. It is the first release with the Marketplace.
   - Requires `ptr727-aiopurpleair` 2.0, whose import package is `ptr727_aiopurpleair`. Version 1.0 of the library used the same folder as the `aiopurpleair` library of the built-in integration, so only one of them could work.
