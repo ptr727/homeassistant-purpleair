@@ -1,5 +1,6 @@
 """PurpleAir sensor tests."""
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 import logging
 from math import nan
@@ -597,7 +598,7 @@ async def test_availability_guards(
     """Low confidence, no-PM channel_state, or stale last_seen -> unavailable.
 
     Setting up with good data first means each case triggers a healthy->
-    unhealthy transition, which exercises the unhealthy_reason branches.
+    unhealthy transition, which exercises the sensor_problem branches.
     """
     # Good initial state.
     assert hass.states.get("sensor.test_sensor_temperature") is not None
@@ -771,7 +772,7 @@ async def test_health_entities_unavailable_without_sensor_data(
 
     if failure == "request":
         api.sensors.async_get_sensors = AsyncMock(side_effect=PurpleAirError("down"))
-        reason = "unknown"
+        reason = "the request to PurpleAir failed"
     else:
         api.sensors.async_get_sensors = AsyncMock(
             return_value=get_sensors_response.model_copy(update={"data": {}})
@@ -783,9 +784,14 @@ async def test_health_entities_unavailable_without_sensor_data(
 
     for key in (*HEALTH_KEYS, "temperature"):
         assert _state(hass, key) == STATE_UNAVAILABLE
-    # The ordinary entities were already unavailable, so only the health entities log.
     logged = [r.message for r in caplog.records if "is unavailable" in r.message]
-    assert len(logged) == len(HEALTH_KEYS)
+    # The ordinary entities were already unavailable, so they log only a new sensor problem.
+    unavailable = sum(
+        state.state == STATE_UNAVAILABLE
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.startswith("sensor.test_sensor_")
+    )
+    assert len(logged) == (len(HEALTH_KEYS) if failure == "request" else unavailable)
     assert all(message.endswith(reason) for message in logged)
 
     api.sensors.async_get_sensors = AsyncMock(return_value=unhealthy)
@@ -797,6 +803,65 @@ async def test_health_entities_unavailable_without_sensor_data(
     assert _state(hass, "temperature") == STATE_UNAVAILABLE
     assert not any("is back online" in r.message for r in caplog.records)
     assert sum("but unhealthy" in r.message for r in caplog.records) == len(HEALTH_KEYS)
+
+
+async def test_unavailable_entity_logs_a_new_cause_once(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    config_subentry: ConfigSubentry,
+    setup_config_entry: None,
+    api: Mock,
+    get_sensors_response: GetSensorsResponse,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unavailable entity logs again only when the cause changes."""
+    caplog.set_level(logging.INFO, logger="custom_components.ptr727_purpleair")
+
+    async def _reasons(mock: AsyncMock) -> Counter[str]:
+        """Refresh once and count the reasons logged for being unavailable."""
+        api.sensors.async_get_sensors = mock
+        caplog.clear()
+        await _refresh(hass, freezer)
+        assert _state(hass, "temperature") == STATE_UNAVAILABLE
+        return Counter(
+            r.message.partition("is unavailable: ")[2]
+            for r in caplog.records
+            if "is unavailable" in r.message
+        )
+
+    def _confidence(value: int) -> AsyncMock:
+        return AsyncMock(
+            return_value=_response_with(
+                get_sensors_response,
+                channel_state=ChannelState.PM_A_PM_B,
+                confidence=value,
+            )
+        )
+
+    down = AsyncMock(side_effect=PurpleAirError("down"))
+    missing = AsyncMock(
+        return_value=get_sensors_response.model_copy(update={"data": {}})
+    )
+
+    entities = [
+        state
+        for state in hass.states.async_all("sensor")
+        if state.entity_id.startswith("sensor.test_sensor_")
+    ]
+    enabled = {state.entity_id for state in entities}
+    health = sum(f"sensor.test_sensor_{key}" in enabled for key in HEALTH_KEYS)
+    assert health
+    ordinary = len(entities) - health
+
+    assert await _reasons(down) == {"the request to PurpleAir failed": len(entities)}
+    assert await _reasons(missing) == {"not present in API response": len(entities)}
+    assert await _reasons(_confidence(30)) == {"confidence 30 below 50": ordinary}
+    # A new value of the same cause is not news.
+    assert not await _reasons(_confidence(20))
+    # Only the health entities were available, so only they log the failed request.
+    assert await _reasons(down) == {"the request to PurpleAir failed": health}
+    assert not await _reasons(_confidence(30))
 
 
 @pytest.mark.parametrize(
@@ -1010,8 +1075,9 @@ async def test_entity_helpers_when_coordinator_data_missing(
     assert entity.native_value is None
     assert entity.extra_state_attributes == {}
     assert entity.maybe_sensor_data() is None
-    assert entity.is_sensor_healthy() is False
-    assert entity.unhealthy_reason() == "not present in API response"
+    problem = entity.sensor_problem()
+    assert problem is not None
+    assert problem.reason == "not present in API response"
     entity.refresh_device_info()
 
 
@@ -1041,8 +1107,7 @@ async def test_stale_guard_reference_none_keeps_sensor_healthy(
         }
     )
 
-    assert entity.is_sensor_healthy() is True
-    assert entity.unhealthy_reason() == "unknown"
+    assert entity.sensor_problem() is None
 
 
 async def test_organization_native_value_none_without_data(
