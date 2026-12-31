@@ -543,21 +543,22 @@ async def test_user_init_falls_back_when_org_lookup_raises_unexpected(
     assert result.get(CONF_TITLE) == TITLE
 
 
-async def test_user_init_falls_back_when_org_name_missing(
+@pytest.mark.parametrize("organization_name", ["", "user@example.com"])
+async def test_user_init_falls_back_when_org_name_unusable(
     hass: HomeAssistant,
     mock_aiopurpleair: Mock,
     api: Mock,
     get_organization_response: GetOrganizationResponse,
+    organization_name: str,
 ) -> None:
-    """An empty `organization_name` falls back to the default title.
+    """A blank name or an email address falls back to the default title.
 
-    The PurpleAir API contract sets `organization_name` as a string, but a
-    blank value would otherwise become an empty entry title. The lookup
-    treats blank as "no name" and falls back.
+    A blank value would otherwise become an empty entry title, and an email
+    address would become part of the entity IDs of the organization device.
     """
     api.organizations.async_get_organization = AsyncMock(
         return_value=get_organization_response.model_copy(
-            update={"organization_name": ""}
+            update={"organization_name": organization_name}
         )
     )
 

@@ -142,6 +142,9 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
         cost because they don't change the existing entry title. Any
         failure here returns ``None`` so the caller falls back to the
         default ``PurpleAir (n)`` naming.
+
+        An email address counts as no name, because the entry title becomes
+        part of the entity IDs of the organization device.
         """
         api = API(
             self._flow_data[CONF_API_KEY],
@@ -156,6 +159,8 @@ class PurpleAirConfigFlow(ConfigFlow, domain=DOMAIN):
             LOGGER.exception("Unexpected error fetching organization name")
             return None
         if not response or not response.organization_name:
+            return None
+        if "@" in response.organization_name:
             return None
         return response.organization_name
 
@@ -741,8 +746,8 @@ class PurpleAirSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Reconfigure an existing subentry's Read Key.
 
-        Common case: a sensor added without a Read Key needs one for free
-        queries on the user's own sensor.
+        Common case: a sensor added without a Read Key needs one after it
+        becomes private.
         """
         subentry = self._get_reconfigure_subentry()
         entry = self._get_entry()
