@@ -2,5 +2,5 @@
   "$comment": "Home Assistant versions read by the ha-test-matrix action into the hub validate task's test-matrix input. pytest-homeassistant is released with each Home Assistant version under the same number, so one version names both. `minimum` is hand-maintained and must match the homeassistant field in hacs.json. `latest-stable` is bot-maintained by check-ha-version.yml, the highest stable release on PyPI. `latest-beta` is bot-maintained too, the highest pre-release newer than `latest-stable`, or null when there is none. All three slots gate equally, so a regression on any one fails the PR.",
   "minimum": "2026.11.0",
   "latest-stable": "2026.12.4",
-  "latest-beta": null
+  "latest-beta": "2027.1.0b0"
 }
