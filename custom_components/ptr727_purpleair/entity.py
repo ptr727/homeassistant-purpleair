@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Final
+from enum import Enum, auto
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from ptr727_aiopurpleair.const import ChannelState
 from ptr727_aiopurpleair.models.sensors import GetSensorsResponse, SensorModel
@@ -38,6 +39,23 @@ STALE_THRESHOLD: Final[timedelta] = timedelta(minutes=10)
 MIN_CONFIDENCE: Final[int] = 50
 
 
+class Cause(Enum):
+    """The kinds of problem that make an entity unavailable."""
+
+    REQUEST_FAILED = auto()
+    MISSING = auto()
+    LOW_CONFIDENCE = auto()
+    NO_PM = auto()
+    STALE = auto()
+
+
+class Problem(NamedTuple):
+    """Why an entity is unavailable, with one line for the log."""
+
+    cause: Cause
+    reason: str
+
+
 def _data_timestamp(data: GetSensorsResponse) -> datetime | None:
     """Return the response time, which an unvalidated model_copy can set to None."""
     return data.data_timestamp_utc
@@ -60,7 +78,7 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
 
         self._sensor_index = sensor_index
         self._entry = entry
-        self._unavailable_logged = False
+        self._logged_cause: Cause | None = None
 
         self.refresh_device_info()
 
@@ -126,28 +144,27 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        if not self.available:
-            if not self._unavailable_logged:
-                reason = self.unhealthy_reason()
-                # Sensor health never makes this kind of entity unavailable, so it is not the reason.
-                if self._available_when_unhealthy and self.maybe_sensor_data():
-                    reason = "unknown"
+        problem = self._availability_problem()
+        if problem is not None:
+            # A failed request says nothing about the sensor, so it never replaces a logged cause.
+            if self._logged_cause is None or problem.cause not in (
+                self._logged_cause,
+                Cause.REQUEST_FAILED,
+            ):
                 LOGGER.info(
-                    "Sensor %s is unavailable: %s",
-                    self._sensor_index,
-                    reason,
+                    "Sensor %s is unavailable: %s", self._sensor_index, problem.reason
                 )
-                self._unavailable_logged = True
-        elif self._unavailable_logged:
-            if self.is_sensor_healthy():
+                self._logged_cause = problem.cause
+        elif self._logged_cause is not None:
+            if (sensor_problem := self.sensor_problem()) is None:
                 LOGGER.info("Sensor %s is back online", self._sensor_index)
             else:
                 LOGGER.info(
                     "Sensor %s is in the response but unhealthy: %s",
                     self._sensor_index,
-                    self.unhealthy_reason(),
+                    sensor_problem.reason,
                 )
-            self._unavailable_logged = False
+            self._logged_cause = None
         previous = self._attr_device_info
         self.refresh_device_info()
         if self._attr_device_info != previous:
@@ -157,11 +174,20 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
     @property
     def available(self) -> bool:
         """Return if the entity has data available."""
+        return self._availability_problem() is None
+
+    def _availability_problem(self) -> Problem | None:
+        """Return why this entity is unavailable, or None if it is available."""
         if not super().available:
-            return False
-        if self._available_when_unhealthy:
-            return self.maybe_sensor_data() is not None
-        return self.is_sensor_healthy()
+            return Problem(Cause.REQUEST_FAILED, "the request to PurpleAir failed")
+        problem = self.sensor_problem()
+        if (
+            problem is not None
+            and self._available_when_unhealthy
+            and problem.cause is not Cause.MISSING
+        ):
+            return None
+        return problem
 
     # HA's `Entity.extra_state_attributes` is a `@cached_property`; overriding
     # with a regular `@property` is the standard pattern when the value depends
@@ -192,52 +218,30 @@ class PurpleAirEntity(CoordinatorEntity[PurpleAirDataUpdateCoordinator]):
             return None
         return data.data.get(self._sensor_index)
 
-    def is_sensor_healthy(self) -> bool:
-        """Check every sensor health rule: returns False if any fails."""
+    def sensor_problem(self) -> Problem | None:
+        """Return the first sensor health rule that fails, or None if all pass."""
         data = coordinator_data(self.coordinator)
-        if data is None:
-            return False
-        sensor = data.data.get(self._sensor_index)
-        if sensor is None:
-            return False
-        if (
-            sensor.channel_state is ChannelState.PM_A_PM_B
-            and sensor.confidence is not None
-            and sensor.confidence < MIN_CONFIDENCE
-        ):
-            return False
-        if sensor.channel_state is ChannelState.NO_PM:
-            return False
-        reference = _data_timestamp(data)
-        if (
-            sensor.last_seen_utc is not None
-            and reference is not None
-            and (reference - sensor.last_seen_utc) > STALE_THRESHOLD
-        ):
-            return False
-        return True
-
-    def unhealthy_reason(self) -> str:
-        """One-line description of why the sensor is unhealthy (for logs)."""
-        data = coordinator_data(self.coordinator)
-        # `coordinator.data is None` only on a never-refreshed coordinator;
-        # collapse it into the same message as a missing sensor index so the
-        # log line stays stable across that edge case.
         if data is None or (sensor := data.data.get(self._sensor_index)) is None:
-            return "not present in API response"
+            return Problem(Cause.MISSING, "not present in API response")
         if (
             sensor.channel_state is ChannelState.PM_A_PM_B
             and sensor.confidence is not None
             and sensor.confidence < MIN_CONFIDENCE
         ):
-            return f"confidence {sensor.confidence} below {MIN_CONFIDENCE}"
+            return Problem(
+                Cause.LOW_CONFIDENCE,
+                f"confidence {sensor.confidence} below {MIN_CONFIDENCE}",
+            )
         if sensor.channel_state is ChannelState.NO_PM:
-            return "no PM channel detected (channel_state=NO_PM)"
+            return Problem(Cause.NO_PM, "no PM channel detected (channel_state=NO_PM)")
         reference = _data_timestamp(data)
         if (
             sensor.last_seen_utc is not None
             and reference is not None
             and (reference - sensor.last_seen_utc) > STALE_THRESHOLD
         ):
-            return f"last_seen {sensor.last_seen_utc} older than {STALE_THRESHOLD}"
-        return "unknown"
+            return Problem(
+                Cause.STALE,
+                f"last_seen {sensor.last_seen_utc} older than {STALE_THRESHOLD}",
+            )
+        return None

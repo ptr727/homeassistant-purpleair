@@ -24,6 +24,7 @@ A Home Assistant custom integration for PurpleAir air-quality sensors.
   - Fixed the entity IDs of a sensor whose data is still missing when it is added. They used the name of the service, such as `sensor.purpleair_temperature`, instead of the name of the sensor.
   - A sensor's name, model, and firmware version on its device page now update within a day instead of only after a restart or reload.
   - **Confidence**, **Channel state**, **Channel flags**, and **Last seen** stay available while PurpleAir returns the sensor, so they show why other entities are unavailable.
+  - An unavailable entity now logs again when the sensor gives a new reason. An entity that a failed request makes unavailable now names the request as the reason.
   - The README covers requirements, every entity, known limitations, troubleshooting, and removal.
 
 - **Version 1.0**:
